@@ -161,7 +161,7 @@ interface DefaultContact {
 export interface ContactShippingFormProps {
   checkout: CrOrder
   updateCheckoutPersonalInfo: (params: { email: Maybe<string> | undefined }) => Promise<void>
-  onContinue: () => void | Promise<void>
+  onContinue: () => void
   continueLabel?: string
   // A logged-in shopper's saved contact/address (e.g. their default shipping address) -
   // when present, the form hydrates from it instead of starting blank.
@@ -528,7 +528,7 @@ const ContactShippingForm = (props: ContactShippingFormProps) => {
         return
       }
 
-      if (hasShippingMethod) await onContinue()
+      if (hasShippingMethod) onContinue()
     } finally {
       setIsValidatingShipping(false)
     }
