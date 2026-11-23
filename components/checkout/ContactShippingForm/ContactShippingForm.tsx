@@ -534,11 +534,7 @@ const ContactShippingForm = (props: ContactShippingFormProps) => {
         return
       }
 
-      if (hasShippingMethod) {
-        onContinue()
-      } else {
-        shippingMethodSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
-      }
+      if (hasShippingMethod) onContinue()
     } finally {
       setIsValidatingShipping(false)
     }
