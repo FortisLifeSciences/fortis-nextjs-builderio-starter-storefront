@@ -229,7 +229,7 @@ const StandardShipCheckoutTemplate = (props: StandardShipCheckoutProps) => {
             checkout={order as CrOrder}
             addressCollection={addressCollection}
             cardCollection={cardCollection}
-            customerPurchaseOrderAccount={customerPurchaseOrderAccount}
+            customerPurchaseOrderAccount={customerPurchaseOrderAccount ?? undefined}
             updateCheckoutPersonalInfo={updateCheckoutPersonalInfo}
             onVoidPayment={handleVoidPayment}
             onAddPayment={handleAddPayment}
