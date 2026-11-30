@@ -236,7 +236,11 @@ const Page = (props: any) => {
           model={publicRuntimeConfig?.builderIO?.modelKeys?.categoryTopSection}
           content={section}
         />
-        <InstantSearch searchClient={instantSearchClient} indexName="builder-page_newest-first">
+        <InstantSearch
+          key={`${pCategory ?? ''}/${resourceCategoryCode}`}
+          searchClient={instantSearchClient}
+          indexName="builder-page_newest-first"
+        >
           <Configure
             {...({
               hitsPerPage: 15,
