@@ -62,7 +62,7 @@ export const useGetShippingMethods = (
     ),
     queryFn: () => loadShippingMethods(checkoutId as string),
     // cacheTime: 0,
-    enabled: !!(checkoutId && (isNewAddressAdded?.toString() || selectedShippingAddressId)),
+    enabled: !!(checkoutId && (isNewAddressAdded || selectedShippingAddressId)),
   })
 
   return { data, isLoading, isSuccess }
