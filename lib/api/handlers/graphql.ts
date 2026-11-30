@@ -20,10 +20,14 @@ class GraphQLError extends Error {
     operationMetaData: GraphQLOperation,
     correlationId?: string | null
   ) {
-    super(responseErrors[0]?.extensions?.response?.body?.message)
+    super(
+      responseErrors[0]?.extensions?.response?.body?.message ||
+        responseErrors[0]?.message ||
+        'GraphQL request failed'
+    )
 
     this.name = 'GraphQLError' // Set the name of the error
-    this.code = responseErrors[0]?.extensions.response.status
+    this.code = responseErrors[0]?.extensions?.response?.status
     this.rawErrors = responseErrors
     this.metadata = operationMetaData
     this.correlationId = correlationId
@@ -35,6 +39,7 @@ class GraphQLError extends Error {
         ...this.metadata,
         statusCode: this.code,
       },
+      message: this.message,
       correlationId: this.correlationId,
     }
   }
