@@ -256,6 +256,15 @@ const ContactShippingForm = (props: ContactShippingFormProps) => {
 
   const orderShippingContact = checkout?.fulfillmentInfo?.fulfillmentContact
   const hasOrderShippingAddress = Boolean(orderShippingContact?.address?.address1)
+  const orderAddress = orderShippingContact?.address
+  const hasCompleteOrderAddress = Boolean(
+    orderAddress?.address1?.trim() &&
+      orderAddress?.cityOrTown?.trim() &&
+      orderAddress?.postalOrZipCode?.trim() &&
+      orderAddress?.countryCode?.trim() &&
+      (![CountryCode.US, CountryCode.CA].includes(orderAddress.countryCode) ||
+        orderAddress.stateOrProvince?.trim())
+  )
   const matchedSavedAddress = hasOrderShippingAddress
     ? savedShippingAddresses.find(
         (address) => getAddressDedupeKey(address) === getAddressDedupeKey(orderShippingContact)
@@ -297,7 +306,7 @@ const ContactShippingForm = (props: ContactShippingFormProps) => {
 
   // A destination address may already be on the checkout from an earlier visit or an
   // auto-applied saved address - don't wait on `isNewAddressAdded`, a purely local flag.
-  const hasDestinationAddress = isNewAddressAdded || hasOrderShippingAddress
+  const hasDestinationAddress = isNewAddressAdded || hasCompleteOrderAddress
 
   const { updateOrderShippingInfo } = useUpdateOrderShippingInfo({ suppressErrorSnackbar: true })
   const { data: shippingMethods, isLoading: isLoadingShippingMethods } = useGetShippingMethods(
@@ -306,6 +315,7 @@ const ContactShippingForm = (props: ContactShippingFormProps) => {
     hasDestinationAddress ? DefaultId.ADDRESSID : undefined
   )
 
+  const contactShippingSchema = useContactShippingSchema()
   const {
     control,
     handleSubmit,
@@ -322,7 +332,7 @@ const ContactShippingForm = (props: ContactShippingFormProps) => {
       workEmail: checkout?.email ?? '',
       address: { countryCode: countries?.[0]?.code },
     },
-    resolver: yupResolver(useContactShippingSchema()),
+    resolver: yupResolver(contactShippingSchema),
     shouldFocusError: true,
   })
 
@@ -451,9 +461,13 @@ const ContactShippingForm = (props: ContactShippingFormProps) => {
   useEffect(() => {
     if (contactSignature === lastSavedContactSignatureRef.current) return
     contactSaveQueueRef.current = contactSaveQueueRef.current.then(async () => {
-      const isCurrentlyValid = await trigger()
+      const currentValues = getValues()
+      const currentSignature = JSON.stringify(currentValues)
+      if (currentSignature === lastSavedContactSignatureRef.current) return
+      const isCurrentlyValid = await contactShippingSchema.isValid(currentValues)
       if (!isCurrentlyValid) return
-      await handleSubmit((formData) => onValidContact(formData, contactSignature))()
+      if (JSON.stringify(getValues()) !== currentSignature) return
+      await handleSubmit((formData) => onValidContact(formData, currentSignature))()
     })
   }, [isValid, contactSignature])
 
