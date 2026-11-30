@@ -15,6 +15,8 @@ import {
 import { Theme, useTheme } from '@mui/material/styles'
 import { useRefinementList } from 'react-instantsearch-hooks-web'
 
+import { getFacetLabel } from '@/lib/helpers/facetMapping'
+
 interface CustomRefinementListProps {
   attribute: string
   searchableAttributes: string[]
@@ -111,7 +113,7 @@ function CustomRefinementList({ attribute, searchableAttributes }: CustomRefinem
         <TextField
           value={query}
           onChange={handleSearch}
-          placeholder="Search for reactivity"
+          placeholder={`Search for ${getFacetLabel(attribute)}`}
           variant="standard"
           size="small"
           fullWidth

@@ -116,11 +116,15 @@ const ProductListingTemplate = (props: ProductListingTemplateProps) => {
   } = useProductCardActions()
 
   const [showFilterBy, setFilterBy] = useState<boolean>(false)
-  const [isListView, setIsListView] = useState<boolean>(true)
+  const [isListView, setIsListView] = useState<boolean>(!isMobile)
   const [enableIntObserver, setEnableIntObserver] = useState<boolean>(false)
   const { isAuthenticated, user } = useAuthContext()
   const { t } = useTranslation('common')
   // const { showModal } = useModalContext()
+
+  useEffect(() => {
+    setIsListView(!isMobile)
+  }, [isMobile])
 
   const handleFilterBy = () => setFilterBy(!showFilterBy)
 
