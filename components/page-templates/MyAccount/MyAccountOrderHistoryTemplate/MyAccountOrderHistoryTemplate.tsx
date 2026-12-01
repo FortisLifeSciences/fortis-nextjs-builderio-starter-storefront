@@ -143,7 +143,7 @@ const MyAccountOrderHistoryTemplate = (props: OrderHistoryTemplateProps) => {
       const response = await addItemsToCurrentCart.mutateAsync({ items: orderItems })
 
       if (response) {
-        showSnackbar(t('reorder-replaced-cart'), 'success')
+        showSnackbar(t('reorder-added-to-cart'), 'success')
         const mappedGTMProducts = mapCartItemsToGAEvent(orderItems)
         const valueOfCart = getValueOfItemList(mappedGTMProducts)
 
