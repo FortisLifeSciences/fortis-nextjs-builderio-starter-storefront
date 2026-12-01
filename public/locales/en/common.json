@@ -788,5 +788,7 @@
   "shipping-account-saved": "Shipping account updated",
   "remove-numbers": "Please remove numbers",
   "remove-numbers-and-special-characters": "Please remove numbers and special characters",
-  "name-max-length": "Must be {{max}} characters or less"
+  "name-max-length": "Must be {{max}} characters or less",
+  "no-orders-match-filters": "No orders match your search or filters.",
+  "reorder-added-to-cart": "The items from this order were added to your cart."
 }
