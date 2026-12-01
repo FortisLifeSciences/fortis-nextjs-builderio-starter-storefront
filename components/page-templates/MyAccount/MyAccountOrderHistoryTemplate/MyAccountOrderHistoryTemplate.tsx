@@ -17,7 +17,7 @@ import { useTranslation } from 'next-i18next'
 import OrderHistoryCard from './OrderHistoryCard'
 import { AccountPageHeader, accountActionButton, accountType } from '@/components/my-account/common'
 import { useAuthContext, useSnackbarContext } from '@/context'
-import { useDebounce, useGetCustomerOrders, useProductCardActions } from '@/hooks'
+import { useDebounce, useGetCustomerOrders } from '@/hooks'
 import { useAddItemsToCurrentCart } from '@/hooks/mutations/cart/useAddItemsToCurrentCart/useAddItemsToCurrentCart'
 import { FacetListForHistory } from '@/lib/constants'
 import { orderGetters, userGetters } from '@/lib/getters'
@@ -119,7 +119,6 @@ const MyAccountOrderHistoryTemplate = (props: OrderHistoryTemplateProps) => {
   })
 
   const { addItemsToCurrentCart } = useAddItemsToCurrentCart()
-  const { handleDeleteCurrentCart } = useProductCardActions()
   const { showSnackbar } = useSnackbarContext()
   const { user: authUser } = useAuthContext()
 
@@ -141,11 +140,10 @@ const MyAccountOrderHistoryTemplate = (props: OrderHistoryTemplateProps) => {
     const orderItems = (order?.items ?? []) as CrOrderItem[]
 
     try {
-      await handleDeleteCurrentCart()
       const response = await addItemsToCurrentCart.mutateAsync({ items: orderItems })
 
       if (response) {
-        showSnackbar(t('reorder-replaced-cart'), 'success')
+        showSnackbar(t('reorder-added-to-cart'), 'success')
         const mappedGTMProducts = mapCartItemsToGAEvent(orderItems)
         const valueOfCart = getValueOfItemList(mappedGTMProducts)
 
@@ -159,6 +157,8 @@ const MyAccountOrderHistoryTemplate = (props: OrderHistoryTemplateProps) => {
   const handleExportCsv = () => {
     downloadCsv(buildOrdersCsv(items), `order-history-${new Date().toISOString().slice(0, 10)}.csv`)
   }
+  const hasActiveFilters =
+    Boolean(searchTerm.trim()) || statusFilter !== '' || timeFilter !== DEFAULT_TIME_FILTER
 
   return (
     <>
@@ -255,7 +255,7 @@ const MyAccountOrderHistoryTemplate = (props: OrderHistoryTemplateProps) => {
         </Box>
 
         <Button variant="text" sx={{ ...styles.clearButton }} onClick={handleClearFilters}>
-          {t('clear-filter')}
+          {t('reset-filters')}
         </Button>
       </Box>
 
@@ -266,7 +266,9 @@ const MyAccountOrderHistoryTemplate = (props: OrderHistoryTemplateProps) => {
       {isFetching && !items.length && <CircularProgress />}
 
       {!isFetching && !items.length && (
-        <Typography sx={{ ...styles.emptyState }}>{t('no-orders-found')}</Typography>
+        <Typography sx={{ ...styles.emptyState }}>
+          {hasActiveFilters ? t('no-orders-match-filters') : t('no-orders-found')}
+        </Typography>
       )}
 
       {items.map((order) => (

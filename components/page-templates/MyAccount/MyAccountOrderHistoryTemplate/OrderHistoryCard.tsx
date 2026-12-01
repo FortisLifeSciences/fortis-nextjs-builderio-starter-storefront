@@ -2,7 +2,8 @@ import React, { useState } from 'react'
 
 import ChevronRightIcon from '@mui/icons-material/ChevronRight'
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore'
-import { Box, Chip, Divider, Grid, Typography } from '@mui/material'
+import { Box, Chip, Divider, Grid, Typography, Link as MuiLink } from '@mui/material'
+import NextLink from 'next/link'
 import { useTranslation } from 'next-i18next'
 
 import { Price } from '@/components/common'
@@ -116,6 +117,10 @@ const OrderHistoryCard = (props: OrderHistoryCardProps) => {
   const [showItems, setShowItems] = useState(false)
 
   const orderNumber = orderGetters.getOrderNumber(order)
+  const billingEmail = order?.billingInfo?.billingContact?.email || order?.email || ''
+  const orderStatusParams = new URLSearchParams({ orderNumber: String(orderNumber) })
+  if (billingEmail) orderStatusParams.set('billingEmail', billingEmail)
+  const orderStatusHref = `/order-status?${orderStatusParams.toString()}`
   const submittedDate = orderGetters.getSubmittedDate(order)
   const orderTotal = orderGetters.getOrderTotal(order)
   const orderStatus = orderGetters.getOrderStatus(order)
@@ -154,9 +159,14 @@ const OrderHistoryCard = (props: OrderHistoryCardProps) => {
         <Typography component="span" sx={{ ...styles.fieldValue }}>
           {t('order')}
         </Typography>
-        <Typography component="span" sx={{ ...styles.orderNumber }}>
-          #{orderNumber}
-        </Typography>
+        <MuiLink
+          component={NextLink}
+          href={orderStatusHref}
+          underline="none"
+          sx={{ ...styles.orderNumber }}
+        >
+          {orderNumber}
+        </MuiLink>
 
         <Box sx={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
           {orderStatus && (
@@ -176,7 +186,7 @@ const OrderHistoryCard = (props: OrderHistoryCardProps) => {
           <Typography component="span" sx={{ ...styles.total }}>
             {t('currency', { val: orderTotal })}
           </Typography>
-          <AccountItemMenu actions={actions} ariaLabel={`${t('actions')} #${orderNumber}`} />
+          <AccountItemMenu actions={actions} ariaLabel={`${t('actions')} ${orderNumber}`} />
         </Box>
       </Box>
 

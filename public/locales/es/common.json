@@ -164,5 +164,7 @@
   "search-by-name": "Buscar por nombre",
   "show-only-my-lists": "Mostrar solo mis listas",
   "view-details": "Ver detalles",
-  "quick-order": "Pedido rápido"
+  "quick-order": "Pedido rápido",
+  "no-orders-match-filters": "No se encontraron pedidos con su búsqueda o filtros.",
+  "reorder-added-to-cart": "Los artículos de este pedido se agregaron a su carrito."
 }
