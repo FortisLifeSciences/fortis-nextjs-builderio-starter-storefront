@@ -65,6 +65,7 @@ export * from './queries/b2b/quotes/useGetQuoteById/useGetQuoteById'
 
 // Custom hooks
 export * from './custom/useDebounce/useDebounce'
+export * from './custom/useSyncOrderShippingAttributes/useSyncOrderShippingAttributes'
 export * from './custom/useUpdateRoutes/useUpdateRoutes'
 export * from './custom/usePaymentTypes/usePaymentTypes'
 export * from './custom/useProductDetailTemplate/useProductDetailTemplate'

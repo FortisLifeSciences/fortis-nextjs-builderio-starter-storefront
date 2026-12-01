@@ -37,16 +37,9 @@ import {
 } from '@/components/common'
 import type { OrderPriceProps } from '@/components/common/OrderPrice/OrderPrice'
 import { useCheckoutStepContext, useAuthContext } from '@/context'
-import {
-  useCreateOrderAttribute,
-  useGetCurrentCustomer,
-  useUpdateOrder,
-  useUpdateOrderAttributes,
-  useUpdateUserOrder,
-} from '@/hooks'
+import { useUpdateOrder, useUpdateUserOrder } from '@/hooks'
 import { hasAnalyticsConsent } from '@/lib/consent/consent'
 import { addressGetters, checkoutGetters, orderGetters, productGetters } from '@/lib/getters'
-import { getOrderShippingAttributeUpdates } from '@/lib/helpers/orderShippingAttributes'
 import { isPasswordValid } from '@/lib/helpers/validations/validations'
 
 import type {
@@ -186,9 +179,6 @@ const ReviewStep = (props: ReviewStepProps) => {
   const { isAuthenticated, createAccount } = useAuthContext()
   const { updateUserOrder } = useUpdateUserOrder()
   const { updateOrder } = useUpdateOrder()
-  const { createOrderAttributes } = useCreateOrderAttribute()
-  const { updateOrderAttributes } = useUpdateOrderAttributes()
-  const { data: customerAccount } = useGetCurrentCustomer()
   const [isAgreeWithTermsAndConditions, setAgreeWithTermsAndConditions] = useState<boolean>(false)
   const { publicRuntimeConfig } = getConfig()
 
@@ -273,55 +263,6 @@ const ReviewStep = (props: ReviewStepProps) => {
   const handleAgreeTermsConditions = (event: React.ChangeEvent<HTMLInputElement>) =>
     setAgreeWithTermsAndConditions(event.target.checked)
 
-  // The shipping step only writes these attributes while it is mounted. Make sure the order
-  // carries the account number for its saved shipping method before it is submitted.
-  const syncShippingAttributes = async () => {
-    try {
-      const updates = await getOrderShippingAttributeUpdates({
-        checkout: checkout as CrOrder,
-        b2bAccountName: customerAccount?.companyOrOrganization,
-        fetchCustomerAttribute: async (attributeFqn) => {
-          if (!customerAccount?.id || !customerAccount?.userId) return undefined
-          const response = await fetch('/api/user/getCustomerAttribute', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              payload: {
-                userId: customerAccount.userId,
-                accountId: customerAccount.id,
-                attributeFqn,
-              },
-            }),
-          })
-          const details = await response.json()
-          return details?.data?.values?.[0]
-        },
-      })
-
-      for (const update of updates) {
-        const orderAttributeInput: [{ fullyQualifiedName: string; values: string[] }] = [
-          {
-            fullyQualifiedName: update.fullyQualifiedName,
-            values: update.value ? [update.value] : [],
-          },
-        ]
-        if (update.existsOnOrder) {
-          await updateOrderAttributes.mutateAsync({
-            orderId: checkout.id as string,
-            orderAttributeInput,
-          })
-        } else if (update.value) {
-          await createOrderAttributes.mutateAsync({
-            orderId: checkout.id as string,
-            orderAttributeInput,
-          })
-        }
-      }
-    } catch (error) {
-      console.error('Error: syncing shipping account attributes', error)
-    }
-  }
-
   const onValid = async (formData: PersonalDetails) => {
     if (isPlacingOrder) return
     setIsPlacingOrder(true)
@@ -351,7 +292,6 @@ const ReviewStep = (props: ReviewStepProps) => {
         checkout.shopperNotes.comments = comments
         await updateOrder.mutateAsync(checkout as CrOrder)
       }
-      await syncShippingAttributes()
       await onCreateOrder(checkout)
       algoliaObjectData()
       setStepStatusComplete()
