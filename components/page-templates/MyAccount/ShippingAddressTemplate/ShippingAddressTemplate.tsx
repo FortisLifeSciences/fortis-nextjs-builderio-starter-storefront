@@ -30,6 +30,7 @@ import type {
   CustomerAccount,
   CustomerContact,
   CustomerContactCollection,
+  Maybe,
 } from '@/lib/gql/types'
 
 interface ShippingAddressTemplateProps {
@@ -83,6 +84,21 @@ const getCreatedOrder = (contact?: CustomerContact) =>
   contact?.auditInfo?.createDate
     ? new Date(contact.auditInfo.createDate).getTime()
     : Number(contact?.id ?? 0)
+
+const matchesValidatedAddress = (entered: AddressEditFormValues, candidate: CuAddress) => {
+  const normalize = (value?: string | null) =>
+    (value ?? '').trim().replace(/\s+/g, ' ').toUpperCase()
+  // Street lines are not compared: the validator returns USPS-formatted text (e.g. "Street" -> "ST")
+  return (
+    candidate.isValidated === true &&
+    normalize(entered.cityOrTown) === normalize(candidate.cityOrTown) &&
+    normalize(entered.stateOrProvince) === normalize(candidate.stateOrProvince) &&
+    normalize(entered.countryCode) === normalize(candidate.countryCode) &&
+    normalize(entered.postalOrZipCode).slice(0, 5) ===
+      normalize(candidate.postalOrZipCode).slice(0, 5)
+  )
+}
+
 const ShippingAddressTemplate = (props: ShippingAddressTemplateProps) => {
   const { user, contacts } = props
   const { t } = useTranslation('common')
@@ -253,11 +269,19 @@ const ShippingAddressTemplate = (props: ShippingAddressTemplateProps) => {
         !allowInvalidAddresses &&
         addressWithDefaults?.contact?.address?.countryCode === CountryCode.US
       ) {
-        await validateCustomerAddress.mutateAsync({
-          addressValidationRequestInput: {
-            address: addressWithDefaults?.contact?.address as CuAddress,
-          },
-        })
+        const candidates: Maybe<CuAddress>[] | undefined | null =
+          await validateCustomerAddress.mutateAsync({
+            addressValidationRequestInput: {
+              address: addressWithDefaults?.contact?.address as CuAddress,
+            },
+          })
+
+        if (
+          !candidates?.some((candidate) => candidate && matchesValidatedAddress(values, candidate))
+        ) {
+          showSnackbar(String(t('unable-to-save-shipping-address')), 'error')
+          return
+        }
       }
 
       if (addressWithDefaults?.contact?.id) {
