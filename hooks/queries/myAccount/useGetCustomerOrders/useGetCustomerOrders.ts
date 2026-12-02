@@ -47,11 +47,15 @@ const matchesSearch = (order: any, term: string) => {
     const productCode = (product?.productCode ?? '').toLowerCase()
     const variationCode = (product?.variationProductCode ?? '').toLowerCase()
     const productName = (product?.name ?? '').toLowerCase()
+    const optionValues = (product?.options ?? []).map((option: any) =>
+      String(option?.value ?? '').toLowerCase()
+    )
 
     return (
       productCode.includes(text) ||
       variationCode.includes(text) ||
-      words.every((word) => productName.includes(word))
+      words.every((word) => productName.includes(word)) ||
+      optionValues.some((value: any) => words.every((word) => value.includes(word)))
     )
   })
 }
