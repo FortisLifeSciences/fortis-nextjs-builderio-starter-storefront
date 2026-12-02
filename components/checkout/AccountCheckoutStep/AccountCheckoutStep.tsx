@@ -47,7 +47,7 @@ import {
 } from '@/components/common'
 import { toE164PhoneNumber } from '@/components/common/KiboPhoneInput/KiboPhoneInput'
 import { useAuthContext } from '@/context'
-import { useGetCurrentCustomer, useUpdateOrder } from '@/hooks'
+import { useGetCurrentCustomer, useGetCustomerAccountContact, useUpdateOrder } from '@/hooks'
 import { AccountType, CurrencyCode, PaymentType, PaymentWorkflow } from '@/lib/constants'
 import { cardGetters, orderGetters, userGetters } from '@/lib/getters'
 import {
@@ -79,6 +79,7 @@ import type {
 import type {
   CardCollection,
   CrContact,
+  CustomerContact,
   CrOrder,
   CrPurchaseOrderPayment,
   CustomerContactCollection,
@@ -143,6 +144,26 @@ const sameAsShippingLabelSx = {
     letterSpacing: '-0.065px',
   },
 }
+
+const toOrderContact = (
+  contact: CrContact | CustomerContact,
+  fallbackEmail?: Maybe<string>
+): CrContact => ({
+  id: contact.id,
+  email: contact.email || fallbackEmail,
+  firstName: contact.firstName,
+  lastNameOrSurname: contact.lastNameOrSurname,
+  companyOrOrganization: contact.companyOrOrganization,
+  phoneNumbers: { home: contact.phoneNumbers?.home },
+  address: {
+    address1: contact.address?.address1,
+    address2: contact.address?.address2,
+    cityOrTown: contact.address?.cityOrTown,
+    stateOrProvince: contact.address?.stateOrProvince,
+    postalOrZipCode: contact.address?.postalOrZipCode,
+    countryCode: contact.address?.countryCode,
+  },
+})
 
 const isOk = (value: string | null | undefined, pattern: RegExp) =>
   !value?.trim() || pattern.test(value.trim())
@@ -353,8 +374,25 @@ const AccountCheckoutStep = (props: AccountCheckoutStepProps) => {
   const [selectedCardId, setSelectedCardId] = useState('')
   const activeCardId = selectedCardId || defaultSavedCardId || NEW_CARD_OPTION
   const selectedSavedCard = savedCards.find((card) => card.cardInfo?.id === activeCardId)
-  const savedCardBillingContact = selectedSavedCard?.billingAddressInfo?.contact?.address?.address1
+  const selectedCardContactId =
+    cardCollection?.items?.find((card) => card?.id === activeCardId)?.contactId ??
+    selectedSavedCard?.cardInfo?.contactId ??
+    selectedSavedCard?.billingAddressInfo?.contact?.id
+
+  const contactFromList = selectedSavedCard?.billingAddressInfo?.contact?.address?.address1
     ? selectedSavedCard.billingAddressInfo.contact
+    : undefined
+
+  const contactIdToFetch = selectedSavedCard ? selectedCardContactId ?? undefined : undefined
+
+  const { data: fetchedCardContact, isLoading: isCardContactQueryLoading } =
+    useGetCustomerAccountContact(customerAccountId as number, contactIdToFetch)
+
+  const rawCardContact = fetchedCardContact?.address?.address1
+    ? fetchedCardContact
+    : contactFromList
+  const savedCardBillingContact: CrContact | undefined = rawCardContact
+    ? toOrderContact(rawCardContact, checkout?.email)
     : undefined
 
   const [cvv, setCvv] = useState('')
