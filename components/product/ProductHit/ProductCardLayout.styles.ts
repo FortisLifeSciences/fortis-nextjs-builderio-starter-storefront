@@ -68,6 +68,18 @@ export const ProductCardLayoutStyles = {
       padding: 0,
     },
   },
+  // The New tags are absolutely positioned over the top-left corner, so on phones the text
+  // is pushed below them instead of being covered.
+  cardContentWithNewTag: {
+    [PHONE]: {
+      paddingTop: '30px',
+    },
+  },
+  cardContentWithNewVariantTag: {
+    [PHONE]: {
+      paddingTop: '44px',
+    },
+  },
   eyebrow: {
     display: 'flex',
     flexWrap: 'wrap',

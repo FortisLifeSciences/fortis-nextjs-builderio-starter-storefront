@@ -216,7 +216,15 @@ const ProductHitGridView = ({
                 />
               </CardMedia>
               <Box
-                sx={[ProductCardStyles.cardContent, CardLayout.cardContent]}
+                sx={[
+                  ProductCardStyles.cardContent,
+                  CardLayout.cardContent,
+                  newProduct
+                    ? CardLayout.cardContentWithNewTag
+                    : newVariantProduct
+                    ? CardLayout.cardContentWithNewVariantTag
+                    : null,
+                ]}
                 className="product-info"
               >
                 <Box sx={CardLayout.eyebrow}>
