@@ -70,7 +70,7 @@ const initialBillingAddressData: Address = {
       cityOrTown: '',
       stateOrProvince: '',
       postalOrZipCode: '',
-      countryCode: '',
+      countryCode: 'US',
     },
     phoneNumbers: {
       home: '',
