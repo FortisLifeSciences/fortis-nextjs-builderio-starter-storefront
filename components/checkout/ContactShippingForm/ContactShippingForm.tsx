@@ -340,6 +340,11 @@ const ContactShippingForm = (props: ContactShippingFormProps) => {
 
   const watchedContactFields = useWatch({ control })
   const contactSignature = JSON.stringify(watchedContactFields)
+  const addressSignature = JSON.stringify(watchedContactFields?.address)
+
+  useEffect(() => {
+    setAddressValidationError('')
+  }, [addressSignature])
 
   useEffect(() => {
     // The contact already on the order (or else `defaultContact`) can arrive after this form has
