@@ -21,6 +21,7 @@ import {
 import { AddressType, CountryCode } from '@/lib/constants'
 import { userGetters } from '@/lib/getters'
 import { buildAddressParams, validateGoogleReCaptcha } from '@/lib/helpers'
+import { matchesValidatedAddress } from '@/lib/helpers/matchesValidatedAddress'
 import type { Address } from '@/lib/types'
 
 import type { AddressEditFormValues } from './AddressEditForm'
@@ -84,20 +85,6 @@ const getCreatedOrder = (contact?: CustomerContact) =>
   contact?.auditInfo?.createDate
     ? new Date(contact.auditInfo.createDate).getTime()
     : Number(contact?.id ?? 0)
-
-const matchesValidatedAddress = (entered: AddressEditFormValues, candidate: CuAddress) => {
-  const normalize = (value?: string | null) =>
-    (value ?? '').trim().replace(/\s+/g, ' ').toUpperCase()
-  // Street lines are not compared: the validator returns USPS-formatted text (e.g. "Street" -> "ST")
-  return (
-    candidate.isValidated === true &&
-    normalize(entered.cityOrTown) === normalize(candidate.cityOrTown) &&
-    normalize(entered.stateOrProvince) === normalize(candidate.stateOrProvince) &&
-    normalize(entered.countryCode) === normalize(candidate.countryCode) &&
-    normalize(entered.postalOrZipCode).slice(0, 5) ===
-      normalize(candidate.postalOrZipCode).slice(0, 5)
-  )
-}
 
 const ShippingAddressTemplate = (props: ShippingAddressTemplateProps) => {
   const { user, contacts } = props

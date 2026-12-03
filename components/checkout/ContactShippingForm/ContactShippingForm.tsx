@@ -23,9 +23,14 @@ import {
   KiboTextBox,
 } from '@/components/common'
 import { toE164PhoneNumber } from '@/components/common/KiboPhoneInput/KiboPhoneInput'
-import { useUpdateOrderShippingInfo, useGetShippingMethods } from '@/hooks'
+import {
+  useUpdateOrderShippingInfo,
+  useGetShippingMethods,
+  useValidateCustomerAddress,
+} from '@/hooks'
 import { AddressType, CountryCode, DefaultId } from '@/lib/constants'
 import { orderGetters, userGetters } from '@/lib/getters'
+import { matchesValidatedAddress } from '@/lib/helpers/matchesValidatedAddress'
 import {
   cityNamePattern,
   organizationNamePattern,
@@ -37,6 +42,7 @@ import {
 import type {
   CrContact,
   CrOrder,
+  CuAddress,
   CustomerContact,
   CustomerContactCollection,
   Maybe,
@@ -238,6 +244,7 @@ const ContactShippingForm = (props: ContactShippingFormProps) => {
   const [isNewAddressAdded, setIsNewAddressAdded] = useState(false)
   const [shippingMethodError, setShippingMethodError] = useState('')
   const [contactSaveError, setContactSaveError] = useState('')
+  const [addressValidationError, setAddressValidationError] = useState('')
   const [isValidatingShipping, setIsValidatingShipping] = useState(false)
   // Signature of the contact fields last successfully saved - lets a re-selected saved address
   // (valid before and after, so `isValid` never flips) still trigger a fresh save.
@@ -309,6 +316,7 @@ const ContactShippingForm = (props: ContactShippingFormProps) => {
   const hasDestinationAddress = isNewAddressAdded || hasCompleteOrderAddress
 
   const { updateOrderShippingInfo } = useUpdateOrderShippingInfo({ suppressErrorSnackbar: true })
+  const { validateCustomerAddress } = useValidateCustomerAddress()
   const { data: shippingMethods, isLoading: isLoadingShippingMethods } = useGetShippingMethods(
     checkout?.id,
     hasDestinationAddress,
@@ -509,12 +517,19 @@ const ContactShippingForm = (props: ContactShippingFormProps) => {
   // server - while that save is in flight (e.g. right after switching methods), it still holds
   // the previous method's code, which would otherwise let Continue through on a stale value.
   const isSavingShippingInfo = updateOrderShippingInfo.isPending
-  const canContinue = isValid && !contactSaveError && hasShippingMethod && !isSavingShippingInfo
+  const canContinue =
+    isValid &&
+    !contactSaveError &&
+    !addressValidationError &&
+    hasShippingMethod &&
+    !isSavingShippingInfo
 
   const handleContinue = async () => {
     if (isValidatingShipping || isSavingShippingInfo) return
     setIsValidatingShipping(true)
+    setAddressValidationError('')
     try {
+      const signature = JSON.stringify(getValues())
       const fieldsToValidate = [
         'firstName',
         'lastNameOrSurname',
@@ -548,7 +563,50 @@ const ContactShippingForm = (props: ContactShippingFormProps) => {
         return
       }
 
-      if (hasShippingMethod) await onContinue()
+      if (!hasShippingMethod) {
+        shippingMethodSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+        return
+      }
+
+      await contactSaveQueueRef.current
+      if (JSON.stringify(getValues()) !== signature) {
+        setAddressValidationError(t('unable-to-save-shipping-address'))
+        return
+      }
+      const currentContact = getValues()
+      if (lastSavedContactSignatureRef.current !== signature) {
+        await onValidContact(currentContact, signature)
+        if (lastSavedContactSignatureRef.current !== signature) return
+      }
+      if (
+        !publicRuntimeConfig.allowInvalidAddresses &&
+        currentContact.address.countryCode === CountryCode.US
+      ) {
+        const candidates: Maybe<CuAddress>[] | undefined | null =
+          await validateCustomerAddress.mutateAsync({
+            addressValidationRequestInput: { address: currentContact.address },
+          })
+        if (
+          !candidates?.some(
+            (candidate) => candidate && matchesValidatedAddress(currentContact.address, candidate)
+          )
+        ) {
+          setAddressValidationError(t('unable-to-save-shipping-address'))
+          if (selectedAddressId !== NEW_ADDRESS_OPTION) {
+            setSelectedAddressId(NEW_ADDRESS_OPTION)
+          }
+          return
+        }
+      }
+
+      if (JSON.stringify(getValues()) !== signature) {
+        setAddressValidationError(t('unable-to-save-shipping-address'))
+        return
+      }
+      onContinue()
+    } catch (error) {
+      console.error(error)
+      setAddressValidationError(t('unable-to-save-shipping-address'))
     } finally {
       setIsValidatingShipping(false)
     }
@@ -691,6 +749,11 @@ const ContactShippingForm = (props: ContactShippingFormProps) => {
 
         {contactSaveError && (
           <Typography sx={{ fontSize: '13px', color: 'error.main' }}>{contactSaveError}</Typography>
+        )}
+        {addressValidationError && (
+          <Typography sx={{ fontSize: '13px', color: 'error.main' }}>
+            {addressValidationError}
+          </Typography>
         )}
 
         {selectedAddressId === NEW_ADDRESS_OPTION && (
