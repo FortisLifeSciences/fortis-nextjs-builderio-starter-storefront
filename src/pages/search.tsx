@@ -36,6 +36,7 @@ import ManualFacetBlock from '@/components/product/AlgoliaFacets/ManualFacetBloc
 import ManualFilterControls from '@/components/product/AlgoliaFacets/ManualFilterControls'
 import ManualSortDropdown from '@/components/product/AlgoliaFacets/SearchSortDropdown'
 import SelectedFiltersChips from '@/components/product/AlgoliaFacets/SelectedFiltersChips'
+import useSearchFiltersHistory from '@/components/product/AlgoliaFacets/useSearchFiltersHistory'
 import { useGetSearchedProducts } from '@/hooks'
 import { productSearch } from '@/lib/api/operations'
 import { hasAnalyticsConsent } from '@/lib/consent/consent'
@@ -164,7 +165,9 @@ const SearchPage: NextPage<SearchPageType> = (props) => {
     }
   }
 
-  const [selectedFilters, setSelectedFilters] = useState<Record<string, string[]>>({})
+  const [selectedFilters, setSelectedFilters] = useSearchFiltersHistory(
+    Array.isArray(searchQuery) ? searchQuery.join(' ') : searchQuery
+  )
   const [orderedFacets, setOrderedFacets] = useState<string[]>([])
   const [availableFacets, setAvailableFacets] = useState<Record<string, Record<string, number>>>({})
   const [isFilterOpen, setIsFilterOpen] = useState(false)
@@ -286,7 +289,7 @@ const SearchPage: NextPage<SearchPageType> = (props) => {
         if (newFilters[facet].includes(value)) {
           newFilters[facet] = newFilters[facet].filter((v) => v !== value)
         } else {
-          newFilters[facet].push(value)
+          newFilters[facet] = [...newFilters[facet], value]
         }
       } else {
         newFilters[facet] = [value]
