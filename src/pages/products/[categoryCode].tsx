@@ -29,6 +29,7 @@ import CustomRefinementList from '@/components/product/AlgoliaFacets/CustomRefin
 import CustomSortBy from '@/components/product/AlgoliaFacets/CustomSortBy'
 import DesktopRefinement from '@/components/product/AlgoliaFacets/DesktopRefinment'
 import PLPSearchBox from '@/components/product/AlgoliaFacets/PLPSearchBox'
+import useCategorySearchHistory from '@/components/product/AlgoliaFacets/useCategorySearchHistory'
 import {
   getStaticSearchableFacets,
   productIndex,
@@ -499,6 +500,7 @@ const CategoryPage: NextPage<CategoryPageType> = (props) => {
   const router = useRouter()
   const { publicRuntimeConfig } = getConfig()
   const categoryCode = (props.categoryCode as string) || (router.query.categoryCode as string)
+  const { initialUiState, onStateChange } = useCategorySearchHistory(categoryCode)
   const facets = props.facets
   const searchableAttributes = props.searchableAttributes
   const [analyticsConsent, setAnalyticsConsent] = useState(false)
@@ -558,6 +560,8 @@ const CategoryPage: NextPage<CategoryPageType> = (props) => {
         key={categoryCode}
         searchClient={instantSearchClient}
         indexName="products"
+        initialUiState={initialUiState}
+        onStateChange={onStateChange}
         insights={
           analyticsConsent
             ? {
