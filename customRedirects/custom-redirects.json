@@ -1298,5 +1298,25 @@
     "source": "/products/a190-113p-goat-anti-6-his-tag-antibody-hrp-conjugated",
     "destination": "/products/primary-antibodies/goat-anti-6-his-tag-antibody/BETHYL-A190-113",
     "permanent": true
+  },
+  {
+    "source": "/products/elisa/Human-iga-elisa-kit/BETHYL-E88-102",
+    "destination": "/products/elisa-kits-and-accessories/human-iga-elisa-kit/BETHYL-E88-102",
+    "statusCode": 301
+  },
+  {
+    "source": "/products/:folder(elisa|elisa-kits|elisa-kits-accessories|elisa-accessories)/:slug/:code",
+    "destination": "/products/elisa-kits-and-accessories/:slug/:code",
+    "statusCode": 301
+  },
+  {
+    "source": "/products/elisa-kits",
+    "destination": "/products/elisa-kits-and-accessories",
+    "statusCode": 301
+  },
+  {
+    "source": "/products/elisa-accessories",
+    "destination": "/products/elisa-kits-and-accessories",
+    "statusCode": 301
   }
 ]
