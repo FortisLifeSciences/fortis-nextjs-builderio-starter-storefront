@@ -400,7 +400,7 @@ const PdpTemplate = (props: PdpTemplateProps) => {
       ? Math.round(((productPrice.regular - productPrice.special) / productPrice.regular) * 100)
       : null
 
-  const brandContent = getPdpBrandContent(brandKey)
+  const brandContent = getPdpBrandContent(brandKey, product?.productCode)
   const bulkQuoteCode = variationCodeDynamic || variationProductCode
   const bulkFormHref =
     sectionTargetUrl && bulkQuoteCode
