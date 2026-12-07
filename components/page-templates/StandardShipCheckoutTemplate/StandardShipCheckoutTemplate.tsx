@@ -23,6 +23,7 @@ import {
   useGetCustomerPurchaseOrderAccount,
   useCreateCustomerCard,
   useCreateCustomerAddress,
+  useSyncOrderShippingAttributes,
 } from '@/hooks'
 import { AccountType, AddressType, PaymentType } from '@/lib/constants'
 import { orderGetters } from '@/lib/getters'
@@ -151,11 +152,13 @@ const StandardShipCheckoutTemplate = (props: StandardShipCheckoutProps) => {
   }
 
   const { createOrder } = useCreateOrder()
+  const { syncOrderShippingAttributes } = useSyncOrderShippingAttributes()
 
   const handleCreateOrder = async (order: CrOrder) => {
     let isOrderPlaced = false
     try {
       const orderPayments = orderGetters.getNewOrderPayments(order as CrOrder)
+      await syncOrderShippingAttributes(order)
       await createOrder.mutateAsync(order)
       isOrderPlaced = true
       if (user?.id && orderPayments[0]?.billingInfo?.card?.isCardInfoSaved === false) {
@@ -228,7 +231,7 @@ const StandardShipCheckoutTemplate = (props: StandardShipCheckoutProps) => {
             checkout={order as CrOrder}
             addressCollection={addressCollection}
             cardCollection={cardCollection}
-            customerPurchaseOrderAccount={customerPurchaseOrderAccount}
+            customerPurchaseOrderAccount={customerPurchaseOrderAccount ?? undefined}
             updateCheckoutPersonalInfo={updateCheckoutPersonalInfo}
             onVoidPayment={handleVoidPayment}
             onAddPayment={handleAddPayment}
