@@ -619,10 +619,31 @@ const ShipItemList = (shipProps: ShipItemListProps) => {
   const { createOrderAttributes } = useCreateOrderAttribute()
   const { updateOrderAttributes } = useUpdateOrderAttributes()
 
-  const upsertOrderAttribute = async (orderId: string, fqn: string, value: string) => {
-    if (getOrderAttributeValue(fqn) === value) return
-    const attr = find(checkout?.attributes, (a) => a?.fullyQualifiedName === fqn)
-    if (attr) {
+  // Always read the latest checkout (not the one captured by a stale render) and run attribute
+  // writes one after another so they cannot overwrite each other.
+  const checkoutRef = useRef(checkout)
+  checkoutRef.current = checkout
+  const attributeQueueRef = useRef<Promise<unknown>>(Promise.resolve())
+
+  const upsertOrderAttribute = (orderId: string, fqn: string, value: string) => {
+    const run = attributeQueueRef.current
+      .catch(() => undefined)
+      .then(() => writeOrderAttribute(orderId, fqn, value))
+    attributeQueueRef.current = run.catch((error) => console.error(error))
+    return run
+  }
+
+  // The checkout query refetches asynchronously after each mutation, so it lags behind what was
+  // just written. Remember what we wrote so a later clear still updates (instead of skipping) an
+  // attribute that was created moments ago.
+  const writtenAttributesRef = useRef<Record<string, string>>({})
+
+  const writeOrderAttribute = async (orderId: string, fqn: string, value: string) => {
+    const attr = find(checkoutRef.current?.attributes, (a) => a?.fullyQualifiedName === fqn)
+    const known = fqn in writtenAttributesRef.current
+    const currentValue = known ? writtenAttributesRef.current[fqn] : attr?.values?.[0] || ''
+    if (currentValue === value) return
+    if (attr || known) {
       // Update if exists
       await updateOrderAttributes.mutateAsync({
         orderId,
@@ -633,6 +654,7 @@ const ShipItemList = (shipProps: ShipItemListProps) => {
           },
         ],
       })
+      writtenAttributesRef.current[fqn] = value
     } else if (value) {
       // Create if not exists and value is not empty
       await createOrderAttributes.mutateAsync({
@@ -644,6 +666,7 @@ const ShipItemList = (shipProps: ShipItemListProps) => {
           },
         ],
       })
+      writtenAttributesRef.current[fqn] = value
     }
   }
   useEffect(() => {
@@ -663,47 +686,24 @@ const ShipItemList = (shipProps: ShipItemListProps) => {
     }
 
     // Shipping method attributes
-    if (isOtherShippingMethod) {
-      if (lastOrderAttrsRef.current.fedEx !== '' || lastOrderAttrsRef.current.fedEx === '') {
-        lastOrderAttrsRef.current.fedEx = ''
-        upsertOrderAttribute(checkout.id as string, 'tenant~customerFedexAccountNumber', '')
+    // The method actually saved on the order is the source of truth, not transient UI flags
+    // (which start as "other" and flip while the saved preference loads). An empty value is only
+    // ever written when the order is on a non-account method.
+    const savedMethodName = checkout.fulfillmentInfo?.shippingMethodName || ''
+    const orderId = checkout.id as string
+    if (savedMethodName.includes('FedEx Account')) {
+      if (fedExAccountNumber?.length === 9) {
+        upsertOrderAttribute(orderId, 'tenant~customerFedexAccountNumber', fedExAccountNumber)
+        upsertOrderAttribute(orderId, 'tenant~customerUpsAccountNumber', '')
       }
-      if (lastOrderAttrsRef.current.ups !== '' || lastOrderAttrsRef.current.ups === '') {
-        lastOrderAttrsRef.current.ups = ''
-        upsertOrderAttribute(checkout.id as string, 'tenant~customerUpsAccountNumber', '')
+    } else if (savedMethodName.includes('UPS Account')) {
+      if (upsAccountNumber?.length === 6) {
+        upsertOrderAttribute(orderId, 'tenant~customerUpsAccountNumber', upsAccountNumber)
+        upsertOrderAttribute(orderId, 'tenant~customerFedexAccountNumber', '')
       }
-    } else if (isFedExMethodSelected && fedExAccountNumber && fedExAccountNumber.length === 9) {
-      if (
-        lastOrderAttrsRef.current.fedEx !== fedExAccountNumber ||
-        lastOrderAttrsRef.current.fedEx !== ''
-      ) {
-        lastOrderAttrsRef.current.fedEx = fedExAccountNumber
-        upsertOrderAttribute(
-          checkout.id as string,
-          'tenant~customerFedexAccountNumber',
-          fedExAccountNumber
-        )
-      }
-      if (lastOrderAttrsRef.current.ups !== '') {
-        lastOrderAttrsRef.current.ups = ''
-        upsertOrderAttribute(checkout.id as string, 'tenant~customerUpsAccountNumber', '')
-      }
-    } else if (isUpsMethodSelected && upsAccountNumber && upsAccountNumber.length === 6) {
-      if (
-        lastOrderAttrsRef.current.ups !== upsAccountNumber ||
-        lastOrderAttrsRef.current.ups !== ''
-      ) {
-        lastOrderAttrsRef.current.ups = upsAccountNumber
-        upsertOrderAttribute(
-          checkout.id as string,
-          'tenant~customerUpsAccountNumber',
-          upsAccountNumber
-        )
-      }
-      if (lastOrderAttrsRef.current.fedEx !== '') {
-        lastOrderAttrsRef.current.fedEx = ''
-        upsertOrderAttribute(checkout.id as string, 'tenant~customerFedexAccountNumber', '')
-      }
+    } else if (savedMethodName) {
+      upsertOrderAttribute(orderId, 'tenant~customerFedexAccountNumber', '')
+      upsertOrderAttribute(orderId, 'tenant~customerUpsAccountNumber', '')
     }
   }, [
     customerAccount?.companyOrOrganization,
