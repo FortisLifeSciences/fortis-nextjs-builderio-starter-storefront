@@ -5,7 +5,7 @@ import CssBaseline from '@mui/material/CssBaseline'
 import { ThemeProvider } from '@mui/material/styles'
 import { HydrationBoundary } from '@tanstack/react-query'
 import creditCardType from 'credit-card-type'
-import Router, { useRouter } from 'next/router'
+import { useRouter } from 'next/router'
 
 import { CartSideDrawer } from '@/components/cart'
 import { AnnouncementBar, GlobalFetchingIndicator } from '@/components/common'
@@ -18,6 +18,7 @@ import {
   DialogRoot,
   HeaderContextProvider,
   SnackbarRoot,
+  useModalContext,
 } from '@/context'
 import theme from '@/styles/theme'
 
@@ -30,6 +31,36 @@ creditCardType.updateCard('american-express', {
 })
 
 const FULL_WIDTH_PAGES = ['/product/[productCode]']
+const RECAPTCHA_FORM_PATHS = [
+  '/create-account',
+  '/checkout/[checkoutId]',
+  '/my-account/payment',
+  '/my-account/shipping-address',
+]
+
+const RecaptchaNotice = ({ isFormPage }: { isFormPage: boolean }) => {
+  const { props } = useModalContext()
+
+  if (!isFormPage && !props?.isRequestAccount) return null
+
+  return (
+    <Box
+      component="p"
+      sx={{
+        position: 'fixed',
+        right: { xs: 4, sm: 8 },
+        bottom: { xs: 4, sm: 8 },
+        zIndex: 1200,
+        m: 0,
+        color: 'text.secondary',
+        fontSize: { xs: '0.625rem', sm: '0.75rem' },
+        lineHeight: 1.4,
+      }}
+    >
+      This site is protected by reCAPTCHA.
+    </Box>
+  )
+}
 
 const DefaultLayout = ({ pageProps, children }: { pageProps: any; children: ReactElement }) => {
   const router = useRouter()
@@ -41,6 +72,7 @@ const DefaultLayout = ({ pageProps, children }: { pageProps: any; children: Reac
       ? builderTransparent
       : isTransparentPagePath(router.asPath)
   const isFullWidthPage = FULL_WIDTH_PAGES.includes(router.pathname)
+  const isRecaptchaFormPage = RECAPTCHA_FORM_PATHS.includes(router.pathname)
 
   useEffect(() => {
     const el = headerRef.current
@@ -49,25 +81,6 @@ const DefaultLayout = ({ pageProps, children }: { pageProps: any; children: Reac
     observer.observe(el)
     setHeaderHeight(el.offsetHeight)
     return () => observer.disconnect()
-  }, [])
-
-  useEffect(() => {
-    const handleRouteChange = (url: any) => {
-      const isMyAccountPage = url.includes('/my-account')
-      const isCheckoutPage = url.includes('/checkout')
-      const divElement = document.querySelector<HTMLElement>('.grecaptcha-badge')
-      if (divElement) {
-        if (isMyAccountPage || isCheckoutPage) {
-          divElement.style.visibility = 'visible'
-        } else {
-          divElement.style.visibility = 'hidden'
-        }
-      }
-    }
-    Router.events.on('routeChangeComplete', handleRouteChange)
-    return () => {
-      Router.events.off('routeChangeComplete', handleRouteChange)
-    }
   }, [])
 
   // Force scroll to top on every page path change
@@ -156,6 +169,7 @@ const DefaultLayout = ({ pageProps, children }: { pageProps: any; children: Reac
                   )}
                 </Box>
                 <Footer />
+                <RecaptchaNotice isFormPage={isRecaptchaFormPage} />
               </Stack>
             </HeaderContextProvider>
           </AuthContextProvider>

@@ -35,6 +35,11 @@ a {
   text-decoration: none;
   color: inherit;
 }
+
+.grecaptcha-badge {
+  visibility: hidden;
+}
+
 /* Source of truth: HEADER_DESKTOP_MIN_PX in components/layout/AppHeader/headerBreakpoints.ts */
 @media (min-width: 1150px) {
   .fortis-mobile-header-slot {
