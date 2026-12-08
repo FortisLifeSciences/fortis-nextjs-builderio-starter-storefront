@@ -598,8 +598,20 @@ const PdpTemplate = (props: PdpTemplateProps) => {
     : t('nonDistributorMessage')
 
   const conjugateLabels = otherFormatProducts.map((data: any) => data?.conjugate || '')
+  const currentConjugate = (
+    getPropertyValues(findProperty(updatedProduct, 'tenant~conjugate-type-variant'))[0] ||
+    getPropertyValues(findProperty(updatedProduct, 'tenant~conjugate-type'))[0] ||
+    ''
+  )
+    .trim()
+    .toLowerCase()
+  const allConjugates = [currentConjugate, ...conjugateLabels].map((value: string) =>
+    value.trim().toLowerCase()
+  )
   const useConjugateLabels =
-    conjugateLabels.every(Boolean) && new Set(conjugateLabels).size === conjugateLabels.length
+    allConjugates.every(Boolean) &&
+    !allConjugates.includes('unconjugated') &&
+    new Set(allConjugates).size === allConjugates.length
 
   const otherFormatsCard =
     otherFormatProducts.length > 0 ? (
