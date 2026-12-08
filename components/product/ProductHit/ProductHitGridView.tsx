@@ -1,34 +1,17 @@
-import React, { useState, PropsWithChildren, useEffect, useRef, MouseEvent } from 'react'
+import React from 'react'
 
 import { ArrowForwardIos } from '@mui/icons-material'
-import Add from '@mui/icons-material/Add'
-import Apps from '@mui/icons-material/Apps'
-import FavoriteBorderRounded from '@mui/icons-material/FavoriteBorderRounded'
-import FavoriteRounded from '@mui/icons-material/FavoriteRounded'
-import ReorderRounded from '@mui/icons-material/ReorderRounded'
-import {
-  Grid,
-  MenuItem,
-  Box,
-  Button,
-  Typography,
-  Breadcrumbs,
-  Stack,
-  useMediaQuery,
-  Card,
-  CardMedia,
-  IconButton,
-} from '@mui/material'
-import getConfig from 'next/config'
+import { Box, Button, Typography, Card, CardMedia } from '@mui/material'
 import Link from 'next/link'
-import router, { useRouter } from 'next/router'
-import { useTranslation } from 'next-i18next'
 
-import { KiboImage, Price } from '@/components/common'
-import { PLPStyles } from '@/components/page-templates/ProductListingTemplate/ProductListingTemplate.styles'
-import { ProductCardStyles } from '@/components/product/ProductCard/ProductCard.styles'
-import { useAuthContext } from '@/context/AuthContext'
-import { plpClick } from '@/lib/utils/google-tag-manager'
+import { KiboImage } from '@/components/common'
+import ProductCardBuyBox from '@/components/product/ProductHit/ProductCardBuyBox'
+import { ProductCardLayoutStyles as CardLayout } from '@/components/product/ProductHit/ProductCardLayout.styles'
+import {
+  hasCardData,
+  type ProductCardRecord,
+} from '@/components/product/ProductHit/productCardState'
+import { ProductHitGridViewStyles as ProductCardStyles } from '@/components/product/ProductHit/ProductHitGridView.styles'
 import abcore from '@/public/Brand_Logo/abcore-logo.png'
 import arista from '@/public/Brand_Logo/arista-logo.png'
 import bethyl from '@/public/Brand_Logo/bethyl-logo.png'
@@ -45,7 +28,8 @@ import nanocomposixLogo from '@/public/BrandLogos/nanocomposix_logo.png'
 import vectorLogo from '@/public/BrandLogos/vector_logo.png'
 import DefaultImage from '@/public/noImage.png'
 
-type Product = {
+type Product = ProductCardRecord & {
+  category_labels?: string | string[]
   __position: any
   __queryID: any
   formulation: any
@@ -55,6 +39,7 @@ type Product = {
   format: any
   reactivity: any
   host: any
+  conjugate: any
   applications: any
   product_name_variant: any
   brand: any
@@ -108,7 +93,6 @@ const ProductHitGridView = ({
   queryId,
   dataInsideMethod,
 }: ProductHitGridViewProps): JSX.Element => {
-  const imageHeight = 180
   const placeholderImageUrl = DefaultImage,
     kiboImagesData = hit?.product_images,
     variationProductCode = hit?.sku,
@@ -119,9 +103,22 @@ const ProductHitGridView = ({
     ProductCatalogNumber = hit?.plp_catalog_number,
     brandLabel = hit?.brand,
     brand = hit?.brand_code,
+    applications = hit?.applications,
+    host = hit?.host,
+    conjugate = hit?.conjugate,
+    trialSizeAvailable = hit?.trial_size_available,
+    validated = hit?.validation_text,
+    formulation = hit?.formulation,
+    citation = hit?.plp_citation_count,
     newProduct = hit?.new_product,
     newVariantProduct = hit?.new_variant_plp
   position = position ?? hit.__position
+
+  const tags = [
+    Array.isArray(applications) ? applications.join(', ') : applications,
+    host,
+    conjugate,
+  ].filter(Boolean)
 
   const firstImage = hit?.product_images?.[0]
     ? `https://cdn-tp1.mozu.com/31165-m1/cms/files/${kiboImagesData[0]}`
@@ -153,61 +150,45 @@ const ProductHitGridView = ({
     }
   })()
 
+  const showBuyBox = hasCardData(hit)
+  const catalogNumber = sliceValue ? variationProductCode : ProductCatalogNumber
+
   return (
     <>
       <Box
-        sx={ProductCardStyles.main}
+        sx={[ProductCardStyles.main, CardLayout.main]}
         data-id={hit.plp_catalog_number}
         className="product-card"
         data-index={algoliaIndex || 'products'}
       >
-        <Link
-          href={`/product/${productCode}`}
-          as={productHref}
-          passHref
-          data-testid="product-card-link"
-          aria-label={title ? `View details for ${title}` : 'Product details'}
-          data-insights-object-id={hit.objectID}
-          data-insights-position={position !== undefined ? position : '1'}
-          data-insights-query-id={queryId || hit.__queryID}
-          data-insights-index={algoliaIndex || 'products'}
-          data-insights-method={
-            dataInsideMethod ||
-            (queryId || hit.__queryID ? 'clickedObjectIDsAfterSearch' : 'clickedObjectIDs')
-          }
-          className={
-            dataInsideMethod === 'clickedObjectIDsAfterSearch'
-              ? 'product-card-search'
-              : 'product-card'
-          }
-        >
-          <Box>
-            <Card sx={ProductCardStyles.cardRoot} data-testid="product-card">
+        <Card sx={[ProductCardStyles.cardRoot, CardLayout.cardRoot]} data-testid="product-card">
+          <Link
+            href={`/product/${productCode}`}
+            as={productHref}
+            passHref
+            data-testid="product-card-link"
+            aria-label={title ? `View details for ${title}` : 'Product details'}
+            data-insights-object-id={hit.objectID}
+            data-insights-position={position !== undefined ? position : '1'}
+            data-insights-query-id={queryId || hit.__queryID}
+            data-insights-index={algoliaIndex || 'products'}
+            data-insights-method={
+              dataInsideMethod ||
+              (queryId || hit.__queryID ? 'clickedObjectIDsAfterSearch' : 'clickedObjectIDs')
+            }
+            className={
+              dataInsideMethod === 'clickedObjectIDsAfterSearch'
+                ? 'product-card-search'
+                : 'product-card'
+            }
+          >
+            <Box sx={CardLayout.cardLinkBody}>
               <Box>
                 {newProduct ? (
-                  <Box
-                    sx={{
-                      width: 80,
-                      height: 41,
-                      top: '0px',
-                      position: 'absolute',
-                      left: '0px',
-                      zIndex: 2,
-                    }}
-                    style={{
-                      backgroundImage: `url('/NewTag.svg')`,
-                    }}
-                  />
+                  <Box sx={ProductCardStyles.newTag}>New</Box>
                 ) : newVariantProduct ? (
                   <Box
-                    sx={{
-                      width: 120,
-                      height: 45,
-                      top: '0px',
-                      position: 'absolute',
-                      left: '0px',
-                      zIndex: 2,
-                    }}
+                    sx={ProductCardStyles.newVariantTag}
                     style={{
                       backgroundImage: `url('/NewVariantLogo.png')`,
                     }}
@@ -216,13 +197,7 @@ const ProductHitGridView = ({
               </Box>
               <CardMedia
                 className="product-image"
-                sx={{
-                  ...ProductCardStyles.cardMedia,
-                  height: {
-                    xs: imageHeight,
-                    // sm: 'auto',
-                  },
-                }}
+                sx={[ProductCardStyles.cardMedia, CardLayout.cardMedia]}
               >
                 <KiboImage
                   src={firstImage || placeholderImageUrl}
@@ -231,45 +206,147 @@ const ProductHitGridView = ({
                   data-testid="product-image"
                 />
               </CardMedia>
-              <Box flexDirection="column" m={1} className="product-info">
+              <Box
+                sx={[
+                  ProductCardStyles.cardContent,
+                  CardLayout.cardContent,
+                  newProduct
+                    ? CardLayout.cardContentWithNewTag
+                    : newVariantProduct
+                    ? CardLayout.cardContentWithNewVariantTag
+                    : null,
+                ]}
+                className="product-info"
+              >
+                <Box sx={CardLayout.eyebrow}>
+                  {brandLabel && (
+                    <Typography
+                      component="span"
+                      sx={[ProductCardStyles.brandLabel, CardLayout.brandLabel]}
+                    >
+                      {brandLabel}
+                    </Typography>
+                  )}
+                  {brandLabel && catalogNumber && (
+                    <Box component="span" aria-hidden="true" sx={CardLayout.eyebrowSeparator}>
+                      ·
+                    </Box>
+                  )}
+                  {catalogNumber && (
+                    <Typography
+                      component="span"
+                      sx={[ProductCardStyles.catalogNum, CardLayout.catalogNum]}
+                    >
+                      {catalogNumber}
+                    </Typography>
+                  )}
+                </Box>
                 <Typography
-                  variant="body1"
-                  gutterBottom
-                  color="text.primary"
-                  sx={ProductCardStyles.brandLabel}
-                >
-                  {brandLabel}
-                </Typography>
-                <Typography
-                  variant="body2"
-                  gutterBottom
-                  fontWeight={500}
+                  component="p"
                   className="productNameStyle"
-                  sx={{ ...ProductCardStyles.productNameStyle, marginBottom: '25px' }}
+                  sx={[ProductCardStyles.productNameStyle, CardLayout.productNameStyle]}
                   tabIndex={0}
                 >
                   {sliceValue ? variantProductName : title}
                 </Typography>
-                <Typography
-                  variant="body1"
-                  gutterBottom
-                  color="text.primary"
-                  sx={ProductCardStyles.brandLabel}
-                >
-                  {uniqueVal}
-                </Typography>
+                {tags.length > 0 && (
+                  <Box sx={[ProductCardStyles.tagsRow, CardLayout.tagsRow]}>
+                    {tags.map((tag, idx) => (
+                      <Box
+                        key={idx}
+                        component="span"
+                        sx={[ProductCardStyles.tagPill, CardLayout.tagPill]}
+                      >
+                        {tag}
+                      </Box>
+                    ))}
+                  </Box>
+                )}
+                {(validated || trialSizeAvailable || citation || formulation) && (
+                  <Box sx={[ProductCardStyles.badgeRow, CardLayout.badgeRow]}>
+                    {validated && (
+                      <Box sx={ProductCardStyles.badgeItem}>
+                        <Typography
+                          component="span"
+                          sx={[
+                            ProductCardStyles.badgeText,
+                            { color: '#348345' },
+                            CardLayout.badgeText,
+                          ]}
+                        >
+                          Validated
+                        </Typography>
+                      </Box>
+                    )}
+                    {trialSizeAvailable && (
+                      <Box sx={ProductCardStyles.badgeItem}>
+                        <Typography
+                          component="span"
+                          sx={[
+                            ProductCardStyles.badgeText,
+                            { color: '#1468C8' },
+                            CardLayout.badgeText,
+                          ]}
+                        >
+                          Trial Size Available
+                        </Typography>
+                      </Box>
+                    )}
+                    {formulation && (
+                      <Box sx={ProductCardStyles.badgeItem}>
+                        <Typography
+                          component="span"
+                          sx={[
+                            ProductCardStyles.badgeText,
+                            { color: '#9E6C00' },
+                            CardLayout.badgeText,
+                          ]}
+                        >
+                          {formulation}
+                        </Typography>
+                      </Box>
+                    )}
+                    {citation && (
+                      <Box sx={ProductCardStyles.badgeItem}>
+                        <Typography
+                          component="span"
+                          sx={[
+                            ProductCardStyles.badgeText,
+                            { color: '#30299A' },
+                            CardLayout.badgeText,
+                          ]}
+                        >
+                          Citations ({citation})
+                        </Typography>
+                      </Box>
+                    )}
+                  </Box>
+                )}
+                {!showBuyBox && (
+                  <Box sx={[ProductCardStyles.ctaButton, CardLayout.ctaButton]}>
+                    <Button
+                      component="span"
+                      endIcon={<ArrowForwardIos sx={{ fontSize: '12px !important' }} />}
+                      title="View product details"
+                      aria-label="View product details"
+                    >
+                      View Details
+                    </Button>
+                  </Box>
+                )}
               </Box>
-              <IconButton
-                component="span"
-                sx={{ ...ProductCardStyles.iconButton }}
-                title="View product details"
-                aria-label="View product details"
-              >
-                <ArrowForwardIos sx={{ color: 'white' }} />
-              </IconButton>
-            </Card>
-          </Box>
-        </Link>
+            </Box>
+          </Link>
+          {showBuyBox && (
+            <ProductCardBuyBox
+              hit={hit}
+              productHref={productHref}
+              queryId={queryId || hit.__queryID}
+              position={position}
+              algoliaIndex={algoliaIndex}
+            />
+          )}
+        </Card>
       </Box>
     </>
   )
