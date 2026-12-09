@@ -206,13 +206,19 @@ const getFulfillmentLocationCodes = (cartItems: (CrCartItem | CrOrderItem)[]): s
   return locationCodes.join(' or ')
 }
 
+const INACTIVE_PAYMENT_STATUSES = ['voided', 'declined']
+
 const getPaymentMethods = (order: CrOrder) => {
   const payments: CrPayment[] = (order?.payments as CrPayment[]) || []
 
   if (!payments) return []
 
+  // Changing the card at checkout leaves the earlier payment on the order as Voided
   return payments
-    .filter((p: CrPayment) => p?.billingInfo?.card)
+    .filter(
+      (p: CrPayment) =>
+        p?.billingInfo?.card && !INACTIVE_PAYMENT_STATUSES.includes(p?.status?.toLowerCase() ?? '')
+    )
     .map((item: CrPayment) => {
       return {
         cardType: item?.billingInfo?.card?.paymentOrCardType,
