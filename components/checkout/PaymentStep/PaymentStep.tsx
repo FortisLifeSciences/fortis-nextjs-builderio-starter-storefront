@@ -65,6 +65,7 @@ import {
   tokenizeCreditCardPayment,
   validateGoogleReCaptcha,
 } from '@/lib/helpers'
+import { matchesValidatedAddress } from '@/lib/helpers/matchesValidatedAddress'
 import type {
   Address,
   CardForm,
@@ -198,6 +199,7 @@ const PaymentStep = (props: PaymentStepProps) => {
 
   const [isValidPurchaseOrder, setIsValidPurchaseOrder] = useState<boolean>(false)
   const [isValidBillingAddress, setIsValidBillingAddress] = useState<boolean>(false)
+  const [billingAddressValidationError, setBillingAddressValidationError] = useState('')
   const [isBillingDataUpdated, setIsBillingDataUpdated] = useState<boolean>(false)
   const [isAddressSavedToAccount, setIsAddressSavedToAccount] = useState<boolean>(true)
   const [isNewAddressAdded, setIsNewAddressAdded] = useState<boolean>(false)
@@ -466,6 +468,7 @@ const PaymentStep = (props: PaymentStepProps) => {
   const [isAddressFormValid, setIsAddressFormValid] = useState<boolean>(false)
 
   const handleBillingFormAddress = (address: Address) => {
+    setBillingAddressValidationError('')
     const updatedAddress = {
       contact: {
         ...address.contact,
@@ -720,11 +723,30 @@ const PaymentStep = (props: PaymentStepProps) => {
   const handleValidateBillingAddress = async (address: CuAddress) => {
     try {
       if (!allowInvalidAddresses && address?.countryCode === CountryCode.US) {
-        await validateCustomerAddress.mutateAsync({
-          addressValidationRequestInput: {
-            address,
-          },
-        })
+        let candidates: Maybe<CuAddress>[] | undefined | null
+        try {
+          candidates = await validateCustomerAddress.mutateAsync({
+            addressValidationRequestInput: { address },
+          })
+        } catch (error) {
+          console.error('Error: validate billing address', error)
+          setIsValidBillingAddress(false)
+          setValidateForm(false)
+          // setBillingAddressValidationError(String(t('unable-to-validate-billing-address')))
+          return
+        }
+
+        if (
+          !candidates?.some(
+            (candidate: Maybe<CuAddress>) =>
+              candidate && matchesValidatedAddress(address, candidate)
+          )
+        ) {
+          setIsValidBillingAddress(false)
+          setValidateForm(false)
+          // setBillingAddressValidationError(String(t('unable-to-validate-billing-address')))
+          return
+        }
       }
 
       if (selectedPaymentTypeRadio === PaymentType.CREDITCARD) {
@@ -981,6 +1003,7 @@ const PaymentStep = (props: PaymentStepProps) => {
   }
 
   const handleSaveBillingAddressToCheckout = async ({ contact }: { contact: CrContact }) => {
+    setBillingAddressValidationError('')
     try {
       // Directly modify the properties of `contact`
       contact.phoneNumbers = {
@@ -993,9 +1016,29 @@ const PaymentStep = (props: PaymentStepProps) => {
       }
       contact.email = checkout?.email || user?.emailAddress
       if (!allowInvalidAddresses && contact?.address?.countryCode === CountryCode.US) {
-        await validateCustomerAddress.mutateAsync({
-          addressValidationRequestInput: { address: contact?.address as CuAddress },
-        })
+        const address = contact.address as CuAddress
+        let candidates: Maybe<CuAddress>[] | undefined | null
+        try {
+          candidates = await validateCustomerAddress.mutateAsync({
+            addressValidationRequestInput: { address },
+          })
+        } catch (error) {
+          console.error('Error: validate billing address', error)
+          setValidateForm(false)
+          setBillingAddressValidationError(String(t('unable-to-validate-billing-address')))
+          return
+        }
+
+        if (
+          !candidates?.some(
+            (candidate: Maybe<CuAddress>) =>
+              candidate && matchesValidatedAddress(address, candidate)
+          )
+        ) {
+          setValidateForm(false)
+          setBillingAddressValidationError(String(t('unable-to-validate-billing-address')))
+          return
+        }
       }
 
       if (isAddressSavedToAccount) {
@@ -1747,6 +1790,14 @@ const PaymentStep = (props: PaymentStepProps) => {
                           </>
                         )}
 
+                        {billingAddressValidationError && (
+                          <Typography
+                            role="alert"
+                            sx={{ color: 'error.main', fontSize: '14px', mt: 1 }}
+                          >
+                            {billingAddressValidationError}
+                          </Typography>
+                        )}
                         <Divider orientation="horizontal" flexItem sx={{ mt: 2 }} />
                         <Stack
                           pl={0}
