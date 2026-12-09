@@ -161,7 +161,7 @@ const AddressForm = (props: AddressFormProps) => {
     reset,
     handleSubmit,
   } = useForm({
-    mode: 'onChange',
+    mode: 'onTouched',
     reValidateMode: 'onBlur',
     defaultValues: contact ? contact : undefined,
     resolver: yupResolver(addressSchema),
