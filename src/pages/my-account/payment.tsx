@@ -45,6 +45,7 @@ const PaymentContent = ({ user }: { user: CustomerAccount }) => {
       user={user}
       cards={cards}
       contacts={contacts}
+      isRecaptchaEnabled={Boolean(reCaptchaKey)}
       onSave={(address, card, isUpdatingAddress) =>
         reCaptchaKey
           ? submitFormWithRecaptcha(address, card, isUpdatingAddress)

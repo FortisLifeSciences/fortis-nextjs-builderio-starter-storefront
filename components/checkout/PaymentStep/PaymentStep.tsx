@@ -38,6 +38,7 @@ import {
   AddressCard,
   PaymentCard,
 } from '@/components/common'
+import RecaptchaNotice from '@/components/common/RecaptchaNotice'
 import { useCheckoutStepContext, STEP_STATUS, useAuthContext, useSnackbarContext } from '@/context'
 import {
   useCreateCustomerAddress,
@@ -1865,6 +1866,7 @@ const PaymentStep = (props: PaymentStepProps) => {
           })}
         </TabContext>
       </FormControl>
+      {reCaptchaKey && <RecaptchaNotice />}
     </Stack>
   )
 }

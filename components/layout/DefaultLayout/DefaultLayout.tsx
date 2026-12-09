@@ -18,7 +18,6 @@ import {
   DialogRoot,
   HeaderContextProvider,
   SnackbarRoot,
-  useModalContext,
 } from '@/context'
 import theme from '@/styles/theme'
 
@@ -31,36 +30,6 @@ creditCardType.updateCard('american-express', {
 })
 
 const FULL_WIDTH_PAGES = ['/product/[productCode]']
-const RECAPTCHA_FORM_PATHS = [
-  '/create-account',
-  '/checkout/[checkoutId]',
-  '/my-account/payment',
-  '/my-account/shipping-address',
-]
-
-const RecaptchaNotice = ({ isFormPage }: { isFormPage: boolean }) => {
-  const { props } = useModalContext()
-
-  if (!isFormPage && !props?.isRequestAccount) return null
-
-  return (
-    <Box
-      component="p"
-      sx={{
-        position: 'fixed',
-        right: { xs: 4, sm: 8 },
-        bottom: { xs: 4, sm: 8 },
-        zIndex: 1200,
-        m: 0,
-        color: 'text.secondary',
-        fontSize: { xs: '0.625rem', sm: '0.75rem' },
-        lineHeight: 1.4,
-      }}
-    >
-      This site is protected by reCAPTCHA.
-    </Box>
-  )
-}
 
 const DefaultLayout = ({ pageProps, children }: { pageProps: any; children: ReactElement }) => {
   const router = useRouter()
@@ -72,7 +41,6 @@ const DefaultLayout = ({ pageProps, children }: { pageProps: any; children: Reac
       ? builderTransparent
       : isTransparentPagePath(router.asPath)
   const isFullWidthPage = FULL_WIDTH_PAGES.includes(router.pathname)
-  const isRecaptchaFormPage = RECAPTCHA_FORM_PATHS.includes(router.pathname)
 
   useEffect(() => {
     const el = headerRef.current
@@ -169,7 +137,6 @@ const DefaultLayout = ({ pageProps, children }: { pageProps: any; children: Reac
                   )}
                 </Box>
                 <Footer />
-                <RecaptchaNotice isFormPage={isRecaptchaFormPage} />
               </Stack>
             </HeaderContextProvider>
           </AuthContextProvider>
