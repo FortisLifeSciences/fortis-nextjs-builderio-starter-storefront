@@ -1318,5 +1318,95 @@
     "source": "/products/elisa-accessories",
     "destination": "/products/elisa-kits-and-accessories",
     "statusCode": 301
+  },
+  {
+    "source": "/contract-lyophilization-services/freeze-dried-cosmetics",
+    "destination": "https://fortis-dx.com/freeze-dried-cosmetics/",
+    "statusCode": 301
+  },
+  {
+    "source": "/resources/diagnostic-resources/the-unsung-heroes-of-molecular-diagnostics",
+    "destination": "https://fortis-dx.com/blog/why-batch-to-batch-consistency-matters/",
+    "statusCode": 301
+  },
+  {
+    "source": "/resources/diagnostic-resources/choosing-the-right-size-of-lyophilized-beads",
+    "destination": "https://fortis-dx.com/blog/lyophilized-beads-size/",
+    "statusCode": 301
+  },
+  {
+    "source": "/resources/diagnostic-resources/key-to-lyophilized-products-consistent-performance",
+    "destination": "https://fortis-dx.com/blog/lyophilized-reagent-performance-improving-diagnostic-consistency/",
+    "statusCode": 301
+  },
+  {
+    "source": "/resources/diagnostic-resources/streamlining-lyophilized-reagent-manufacturing",
+    "destination": "https://fortis-dx.com/blog/reagent-lyophilization-scale-up/",
+    "statusCode": 301
+  },
+  {
+    "source": "/resources/diagnostic-resources/overcoming-challenges-in-crispr",
+    "destination": "https://fortis-dx.com/blog/overcoming-challenges-in-crispr-cas-applications/",
+    "statusCode": 301
+  },
+  {
+    "source": "/contract-lyophilization-services",
+    "destination": "https://fortis-dx.com/lyophilization-services/",
+    "statusCode": 301
+  },
+  {
+    "source": "/lateral-flow-assay-products-services",
+    "destination": "https://fortis-dx.com/lateral-flow-assay-products-services/",
+    "statusCode": 301
+  },
+  {
+    "source": "/diagnostic-cdmo-manufacturing-services",
+    "destination": "https://fortis-dx.com/diagnostic-assay-manufacturing/",
+    "statusCode": 301
+  },
+  {
+    "source": "/custom-enzyme-master-mix",
+    "destination": "https://fortis-dx.com/custom-enzymes/",
+    "statusCode": 301
+  },
+  {
+    "source": "/blood-separation-membranes",
+    "destination": "https://fortis-dx.com/plasma-separation-membranes/",
+    "statusCode": 301
+  },
+  {
+    "source": "/gmp-bulk-enzymes-master-mixes",
+    "destination": "https://fortis-dx.com/oem-reagents/",
+    "statusCode": 301
+  },
+  {
+    "source": "/control-swabs",
+    "destination": "https://fortis-dx.com/lyophilization-services/",
+    "statusCode": 301
+  },
+  {
+    "source": "/diagnostics-components",
+    "destination": "https://fortis-dx.com/",
+    "statusCode": 301
+  },
+  {
+    "source": "/resources/diagnostics-resources/democratizing-moldx",
+    "destination": "https://fortis-dx.com/lyophilization-services/",
+    "statusCode": 301
+  },
+  {
+    "source": "/resources/diagnostics-resources/optimize-multiplex-testing-for-diagnostics",
+    "destination": "https://fortis-dx.com/molecular-assay-development/",
+    "statusCode": 301
+  },
+  {
+    "source": "/resources/diagnostics-resources/advancing-infectious-disease-diagnostics",
+    "destination": "https://fortis-dx.com/molecular-assay-development/",
+    "statusCode": 301
+  },
+  {
+    "source": "/resources/diagnostic-resources",
+    "destination": "https://fortis-dx.com/blog/",
+    "statusCode": 301
   }
 ]
