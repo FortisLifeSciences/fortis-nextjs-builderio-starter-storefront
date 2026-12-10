@@ -199,7 +199,7 @@ const OrderStatusDetails = ({ order }: { order: CrOrder }) => {
           <Typography sx={{ fontSize: '15px', color: colors.body }}>
             {t('order-number')}{' '}
             <Box component="span" sx={{ color: colors.accent, fontWeight: 600 }}>
-              {t('order-hash', { orderNumber })}
+              {orderNumber}
             </Box>
           </Typography>
         </Stack>
