@@ -33,12 +33,18 @@ import { AddressForm, KiboTextBox } from '@/components/common'
 import RecaptchaNotice from '@/components/common/RecaptchaNotice'
 import { ExistingUserDialog, LoginDialog } from '@/components/layout'
 import { useModalContext } from '@/context'
-import { useB2BAccountRequest, useInitiateOrder, useUpdateOrder } from '@/hooks'
-import { CurrencyCode, PaymentType, PaymentWorkflow } from '@/lib/constants'
+import {
+  useB2BAccountRequest,
+  useInitiateOrder,
+  useUpdateOrder,
+  useValidateCustomerAddress,
+} from '@/hooks'
+import { CountryCode, CurrencyCode, PaymentType, PaymentWorkflow } from '@/lib/constants'
 import { orderGetters } from '@/lib/getters'
 import { makeGraphQLClient } from '@/lib/gql/client'
 import { getCartQuery } from '@/lib/gql/queries'
 import { buildCardPaymentActionForCheckoutParams, tokenizeCreditCardPayment } from '@/lib/helpers'
+import { matchesValidatedAddress } from '@/lib/helpers/matchesValidatedAddress'
 import {
   CARDHOLDER_NAME_MAX_LENGTH,
   isCardholderNameValid,
@@ -46,7 +52,7 @@ import {
 import type { CardForm, CardTypeForCheckout, TokenizedCard } from '@/lib/types'
 
 import type { AccountAtCheckoutResult } from '@/hooks'
-import type { CrContact, CrOrder, Maybe, PaymentActionInput } from '@/lib/gql/types'
+import type { CrContact, CrOrder, CuAddress, Maybe, PaymentActionInput } from '@/lib/gql/types'
 
 interface GuestCheckoutStepProps {
   checkout: CrOrder
@@ -64,8 +70,10 @@ const GuestCheckoutStep = (props: GuestCheckoutStepProps) => {
   const { publicRuntimeConfig } = getConfig()
   const pciHost = publicRuntimeConfig?.pciHost
   const apiHost = publicRuntimeConfig?.apiHost as string
+  const allowInvalidAddresses = publicRuntimeConfig?.allowInvalidAddresses
   const { showModal, closeModal } = useModalContext()
   const { updateOrder } = useUpdateOrder()
+  const { validateCustomerAddress } = useValidateCustomerAddress()
   const { createAccountAtCheckout, hasExistingAccountAtCheckout } = useB2BAccountRequest()
   const { initiateOrder } = useInitiateOrder()
   const router = useRouter()
@@ -190,6 +198,32 @@ const GuestCheckoutStep = (props: GuestCheckoutStepProps) => {
     setIsPlacingOrder(true)
     setPlaceOrderError('')
     try {
+      const billingAddress = !billingSameAsShipping
+        ? (billingContactForm?.address as CuAddress | undefined)
+        : undefined
+      if (!allowInvalidAddresses && billingAddress?.countryCode === CountryCode.US) {
+        let candidates: Maybe<CuAddress>[] | undefined | null
+        try {
+          candidates = await validateCustomerAddress.mutateAsync({
+            addressValidationRequestInput: { address: billingAddress },
+          })
+        } catch (error) {
+          console.error('Error: validate billing address', error)
+          setPlaceOrderError(t('unable-to-validate-billing-address'))
+          return
+        }
+
+        if (
+          !candidates?.some(
+            (candidate: Maybe<CuAddress>) =>
+              candidate && matchesValidatedAddress(billingAddress, candidate)
+          )
+        ) {
+          setPlaceOrderError(t('unable-to-validate-billing-address'))
+          return
+        }
+      }
+
       let activeCheckout = checkout
       let accountStatus: AccountAtCheckoutResult['status'] | undefined
       if (wantsAccount) {

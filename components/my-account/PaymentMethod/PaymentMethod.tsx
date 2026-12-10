@@ -12,10 +12,15 @@ import PaymentBillingCard from '@/components/common/PaymentBillingCard/PaymentBi
 import { ConfirmationDialog } from '@/components/dialogs'
 import { accountActionButton, accountTextButton } from '@/components/my-account/common'
 import { useModalContext, useSnackbarContext } from '@/context'
-import { useDeleteCustomerCard, useDeleteCustomerAddress } from '@/hooks'
-import { DisplayMode, AddressType } from '@/lib/constants'
+import {
+  useDeleteCustomerCard,
+  useDeleteCustomerAddress,
+  useValidateCustomerAddress,
+} from '@/hooks'
+import { DisplayMode, AddressType, CountryCode } from '@/lib/constants'
 import { addressGetters, cardGetters, userGetters } from '@/lib/getters'
 import { actions, hasPermission, tokenizeCreditCardPayment } from '@/lib/helpers'
+import { matchesValidatedAddress } from '@/lib/helpers/matchesValidatedAddress'
 import type {
   Address,
   CardForm,
@@ -33,6 +38,8 @@ import type {
   CustomerAccount,
   CustomerContactCollection,
   CustomerContactInput,
+  CuAddress,
+  Maybe,
 } from '@/lib/gql/types'
 
 interface PaymentMethodProps {
@@ -119,6 +126,7 @@ const PaymentMethod = (props: PaymentMethodProps) => {
   const { showSnackbar } = useSnackbarContext()
   const { publicRuntimeConfig } = getConfig()
   const paymentMethodPageSize = publicRuntimeConfig?.paymentMethodPageSize
+  const allowInvalidAddresses = publicRuntimeConfig?.allowInvalidAddresses
 
   const [paymentMethodStartIndex, setPaymentMethodStartIndex] = useState<number>(0)
   const savedCardsAndContacts = userGetters.getSavedCardsAndBillingDetails(cards, contacts)
@@ -131,6 +139,7 @@ const PaymentMethod = (props: PaymentMethodProps) => {
 
   const { deleteCustomerCard } = useDeleteCustomerCard()
   const { deleteCustomerAddress } = useDeleteCustomerAddress()
+  const { validateCustomerAddress } = useValidateCustomerAddress()
 
   const [cardFormDetails, setCardFormDetails] = useState<CardForm>(() =>
     initialCard ? getCardFormFromSavedCard(initialCard) : initialCardFormData
@@ -307,6 +316,32 @@ const PaymentMethod = (props: PaymentMethodProps) => {
   }
 
   const handleCardAndBillingAddress = async (tokenizedCardResponse?: TokenizedCard) => {
+    const enteredAddress = billingFormAddress.contact.address
+    if (!allowInvalidAddresses && enteredAddress?.countryCode === CountryCode.US) {
+      let candidates: Maybe<CuAddress>[] | undefined | null
+      try {
+        candidates = await validateCustomerAddress.mutateAsync({
+          addressValidationRequestInput: { address: enteredAddress as CuAddress },
+        })
+      } catch (error) {
+        console.error('Error: validate billing address', error)
+        setValidateForm(false)
+        showSnackbar(String(t('unable-to-validate-billing-address')), 'error')
+        return
+      }
+
+      if (
+        !candidates?.some(
+          (candidate: Maybe<CuAddress>) =>
+            candidate && matchesValidatedAddress(enteredAddress as CuAddress, candidate)
+        )
+      ) {
+        setValidateForm(false)
+        showSnackbar(String(t('unable-to-validate-billing-address')), 'error')
+        return
+      }
+    }
+
     const isUpdatingAddress = billingFormAddress.contact.id ? true : false
     const address = await getAddress()
     const accountId = user.id

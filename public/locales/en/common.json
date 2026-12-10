@@ -421,6 +421,7 @@
   "please-select-a-reason-for-your-return": "Please select a reason for your return",
   "please-select-shipping-method": "Please select a shipping method",
   "unable-to-save-shipping-address": "We couldn't save this shipping address. Please check that the city, state and zip code match, then try again.",
+  "unable-to-validate-billing-address": "We couldn't verify this billing address. Please check the city, state and ZIP code, then try again.",
   "unable-to-save-shipping-method": "We couldn't save this shipping method. Please try again.",
   "address-changes-not-saved": "Your address changes won't be saved until all fields above are valid.",
   "loading-shipping-methods": "Loading shipping methods...",
