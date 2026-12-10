@@ -5,7 +5,7 @@ import CssBaseline from '@mui/material/CssBaseline'
 import { ThemeProvider } from '@mui/material/styles'
 import { HydrationBoundary } from '@tanstack/react-query'
 import creditCardType from 'credit-card-type'
-import Router, { useRouter } from 'next/router'
+import { useRouter } from 'next/router'
 
 import { CartSideDrawer } from '@/components/cart'
 import { AnnouncementBar, GlobalFetchingIndicator } from '@/components/common'
@@ -49,25 +49,6 @@ const DefaultLayout = ({ pageProps, children }: { pageProps: any; children: Reac
     observer.observe(el)
     setHeaderHeight(el.offsetHeight)
     return () => observer.disconnect()
-  }, [])
-
-  useEffect(() => {
-    const handleRouteChange = (url: any) => {
-      const isMyAccountPage = url.includes('/my-account')
-      const isCheckoutPage = url.includes('/checkout')
-      const divElement = document.querySelector<HTMLElement>('.grecaptcha-badge')
-      if (divElement) {
-        if (isMyAccountPage || isCheckoutPage) {
-          divElement.style.visibility = 'visible'
-        } else {
-          divElement.style.visibility = 'hidden'
-        }
-      }
-    }
-    Router.events.on('routeChangeComplete', handleRouteChange)
-    return () => {
-      Router.events.off('routeChangeComplete', handleRouteChange)
-    }
   }, [])
 
   // Force scroll to top on every page path change

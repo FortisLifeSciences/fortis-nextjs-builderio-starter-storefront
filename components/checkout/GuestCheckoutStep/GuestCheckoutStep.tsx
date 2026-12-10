@@ -30,6 +30,7 @@ import {
   checkoutPrimaryButtonSx,
 } from '@/components/checkout/checkoutStyles'
 import { AddressForm, KiboTextBox } from '@/components/common'
+import RecaptchaNotice from '@/components/common/RecaptchaNotice'
 import { ExistingUserDialog, LoginDialog } from '@/components/layout'
 import { useModalContext } from '@/context'
 import { useB2BAccountRequest, useInitiateOrder, useUpdateOrder } from '@/hooks'
@@ -547,6 +548,18 @@ const GuestCheckoutStep = (props: GuestCheckoutStepProps) => {
                 }
                 sx={{ ...checkoutCheckboxLabelSx }}
               />
+              {wantsAccount && (
+                <Box
+                  sx={{
+                    paddingLeft: '32px',
+                    '& .recaptcha-disclosure': {
+                      marginTop: '0px',
+                    },
+                  }}
+                >
+                  <RecaptchaNotice />
+                </Box>
+              )}
             </Stack>
 
             {showPlaceOrderIssues &&

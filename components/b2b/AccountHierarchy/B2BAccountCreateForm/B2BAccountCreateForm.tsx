@@ -25,6 +25,7 @@ import * as yup from 'yup'
 import { B2BAccountCreateFormStyles } from './B2BAccountCreateForm.styles'
 import { KiboSelect, KiboTextBox } from '@/components/common'
 import FullWidthDivider from '@/components/common/FullWidthDivider/FullWidthDivider'
+import RecaptchaNotice from '@/components/common/RecaptchaNotice'
 import { LoginDialog } from '@/components/layout'
 import { useAuthContext, useModalContext } from '@/context'
 import { CreateCustomerB2bAccountParams } from '@/lib/types'
@@ -368,7 +369,7 @@ const B2BAccountCreateForm = (props: AccountHierarchyFormProps) => {
                     <FormControlLabel
                       sx={{
                         ...B2BAccountCreateFormStyles.textStyle,
-                        paddingBottom: '22px',
+                        paddingBottom: isRequestAccount ? '8px' : '22px',
                         display: 'flex',
                         alignItems: 'flex-start',
                         // Override default styles here
@@ -417,6 +418,18 @@ const B2BAccountCreateForm = (props: AccountHierarchyFormProps) => {
                     />
                   )}
                 />
+                {isRequestAccount && (
+                  <Box
+                    sx={{
+                      paddingLeft: '32px',
+                      '& .recaptcha-disclosure': {
+                        marginTop: '4px',
+                      },
+                    }}
+                  >
+                    <RecaptchaNotice />
+                  </Box>
+                )}
               </FormGroup>
             </Box>
           </Grid>
