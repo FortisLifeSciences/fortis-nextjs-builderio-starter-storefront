@@ -6,6 +6,7 @@ import Head from 'next/head'
 import { serverSideTranslations } from 'next-i18next/serverSideTranslations'
 import { InstantSearch, Configure } from 'react-instantsearch-hooks-web'
 
+import useCategorySearchHistory from '@/components/product/AlgoliaFacets/useCategorySearchHistory'
 import ResourcesHitComponent from '@/components/product/ProductHit/resources/ResourcesHitComponent'
 import getCategoryTree from '@/lib/api/operations/get-category-tree'
 import { searchClient, instantSearchClient, productIndex } from '@/lib/api/util/algolia'
@@ -185,6 +186,8 @@ const Page = (props: any) => {
     pageURL,
     schemaJson,
   } = props
+  const resourceSearchScope = `${pCategory ?? ''}/${resourceCategoryCode ?? ''}`
+  const { initialUiState, onStateChange } = useCategorySearchHistory(resourceSearchScope)
   const noIndex = page?.data?.noIndex
     ? page?.data?.noIndex
     : section?.data?.noIndex
@@ -240,6 +243,8 @@ const Page = (props: any) => {
           key={`${pCategory ?? ''}/${resourceCategoryCode}`}
           searchClient={instantSearchClient}
           indexName="builder-page_newest-first"
+          initialUiState={initialUiState}
+          onStateChange={onStateChange}
         >
           <Configure
             {...({
