@@ -600,7 +600,9 @@ module.exports = {
     const staticRedirects = cachedStaticRedirects.map((redirect) => ({
       source: redirect.source,
       destination: redirect.destination,
-      permanent: redirect.permanent,
+      ...(redirect.statusCode
+        ? { statusCode: redirect.statusCode }
+        : { permanent: redirect.permanent }),
     }))
 
     return staticRedirects
