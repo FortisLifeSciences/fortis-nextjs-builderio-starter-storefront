@@ -358,7 +358,7 @@ const SearchPage: NextPage<SearchPageType> = (props) => {
       <KiboBreadcrumbs breadcrumbs={breadcrumbs} />
 
       {/* Manual Search Results Display */}
-      {loading === true ? (
+      {loading && manualSearchResults === null ? (
         <Box
           sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: 200 }}
         >
