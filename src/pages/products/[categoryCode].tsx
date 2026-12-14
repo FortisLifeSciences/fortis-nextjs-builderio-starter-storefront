@@ -71,6 +71,17 @@ const apiKey = publicRuntimeConfig?.builderIO?.apiKey
 
 builder.init(apiKey)
 
+const NAIVE_LIBRARY_CATEGORY = 'abnano-vhh-naive-library'
+const NAIVE_FLEX_CATEGORY = 'abnano-vhh-naive-flex-library'
+
+const getCategoryFacetFilters = (categoryCode: string): string[][] => {
+  if (categoryCode.toLowerCase() === NAIVE_LIBRARY_CATEGORY) {
+    return [[`category_pages:${NAIVE_LIBRARY_CATEGORY}`, `category_pages:${NAIVE_FLEX_CATEGORY}`]]
+  }
+
+  return [[`category_pages:${categoryCode}`]]
+}
+
 function getMetaData(data: unknown): MetaData {
   const d = (data || {}) as Record<string, unknown>
   const title = typeof d['title'] === 'string' ? (d['title'] as string) : null
@@ -187,8 +198,9 @@ export async function getStaticProps(
   //filters: `category_pages:${categoryCode}`,
   //facets: ['*'],
   //})
+
   const result = await productIndex.search('', {
-    filters: `category_pages:${categoryCode}`,
+    facetFilters: getCategoryFacetFilters(categoryCode),
     facets: ['*'],
   })
   // INVALID CATEGORY -> 404
@@ -252,7 +264,7 @@ const MyHitsComponent = ({
   const categoryCodeVal = categoryCode
   useConfigure({
     hitsPerPage: 15,
-    filters: `category_pages:${categoryCode}`,
+    facetFilters: getCategoryFacetFilters(categoryCode),
     clickAnalytics: true,
   } as any)
 
