@@ -71,15 +71,29 @@ const apiKey = publicRuntimeConfig?.builderIO?.apiKey
 
 builder.init(apiKey)
 
-const NAIVE_LIBRARY_CATEGORY = 'abnano-vhh-naive-library'
-const NAIVE_FLEX_CATEGORY = 'abnano-vhh-naive-flex-library'
+type CategoryCombineMapping = Record<string, string[]>
+
+const getLibraryCategoryCombineMapping = (): CategoryCombineMapping => {
+  try {
+    return JSON.parse(process.env.NEXT_PUBLIC_CATEGORY_COMBINE_MAPPING || '{}')
+  } catch (error) {
+    console.error('Invalid library category combine mapping:', error)
+    return {}
+  }
+}
 
 const getCategoryFacetFilters = (categoryCode: string): string[][] => {
-  if (categoryCode.toLowerCase() === NAIVE_LIBRARY_CATEGORY) {
-    return [[`category_pages:${NAIVE_LIBRARY_CATEGORY}`, `category_pages:${NAIVE_FLEX_CATEGORY}`]]
-  }
+  const normalizedCategory = categoryCode.toLowerCase()
 
-  return [[`category_pages:${categoryCode}`]]
+  const mapping = getLibraryCategoryCombineMapping()
+  const additionalCategories = mapping[normalizedCategory] || []
+
+  const categories = [
+    normalizedCategory,
+    ...additionalCategories.map((category) => category.toLowerCase()),
+  ]
+
+  return [categories.map((category) => `category_pages:${category}`)]
 }
 
 function getMetaData(data: unknown): MetaData {
