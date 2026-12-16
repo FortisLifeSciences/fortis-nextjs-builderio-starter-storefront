@@ -581,6 +581,7 @@ module.exports = {
   staticPageGenerationTimeout: 1000,
   experimental: {
     workerThreads: false,
+    skipTrailingSlashRedirect: true,
   },
   async rewrites() {
     //custom routes
