@@ -12,6 +12,7 @@ import { AnnouncementBar, GlobalFetchingIndicator } from '@/components/common'
 import SessionExpiredHandler from '@/components/common/SessionExpiredHandler/SessionExpiredHandler'
 import { Footer, FortisHeader } from '@/components/layout'
 import { isTransparentPagePath } from '@/components/layout/AppHeader/transparentPages'
+import { hasSavedCategoryScroll } from '@/components/product/AlgoliaFacets/useCategorySearchHistory'
 import {
   AuthContextProvider,
   ModalContextProvider,
@@ -58,6 +59,7 @@ const DefaultLayout = ({ pageProps, children }: { pageProps: any; children: Reac
     if (typeof window === 'undefined') return
     if (window.location.hash) return
     const forceTop = () => {
+      if (router.pathname === '/products/[categoryCode]' && hasSavedCategoryScroll()) return
       window.scrollTo(0, 0)
       if (document.documentElement) document.documentElement.scrollTop = 0
       if (document.body) document.body.scrollTop = 0
@@ -75,7 +77,7 @@ const DefaultLayout = ({ pageProps, children }: { pageProps: any; children: Reac
       setTimeout(forceTop, 1000),
     ]
     return () => timers.forEach(clearTimeout)
-  }, [router.asPath])
+  }, [router.asPath, router.pathname])
 
   return (
     <HydrationBoundary state={pageProps.dehydratedState}>
