@@ -1073,18 +1073,6 @@ const PdpTemplate = (props: PdpTemplateProps) => {
         </div>
       </section>
     ) : null,
-    publicationCta: brandContent.publicationCta ? (
-      <section className={styles.publicationCta}>
-        <span className={styles.ctaCopy}>
-          <strong>{brandContent.publicationCta.title}</strong>
-          <span>{brandContent.publicationCta.copy}</span>
-        </span>
-        <Link className={styles.ctaLink} href={brandContent.publicationCta.href}>
-          <span>{brandContent.publicationCta.ctaLabel}</span>
-          <Arrow />
-        </Link>
-      </section>
-    ) : null,
     related:
       relatedProducts && relatedProducts.length > 0 ? (
         <section className={styles.section}>
