@@ -1109,6 +1109,13 @@ section[data-autocomplete-source-id='builder-page'] {
   margin-bottom: 0;
   min-width: 0;
 }
+/* List view (view switch on the PLP and search pages): one full-width card per row. */
+@media (min-width: 768px) {
+  .product-grid-view.is-list-view .ais-Hits-list,
+  .rightSearchContainer .product-grid-view.is-list-view .productviewstructure {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
 .rightSearchContainer .AlgoliaPagination {
   margin-top: 30px;
 }
