@@ -581,6 +581,7 @@ module.exports = {
   staticPageGenerationTimeout: 1000,
   experimental: {
     workerThreads: false,
+    skipTrailingSlashRedirect: true,
   },
   async rewrites() {
     //custom routes
@@ -606,5 +607,25 @@ module.exports = {
     }))
 
     return staticRedirects
+  },
+  async headers() {
+    const robotsIndex = process.env.ROBOTS_INDEX
+    if (robotsIndex !== 'true' && robotsIndex !== 'false') {
+      throw new Error('Invalid ROBOTS_INDEX configuration. Set it explicitly to true or false.')
+    }
+    if (robotsIndex === 'true') {
+      return []
+    }
+    return [
+      {
+        source: '/:path*',
+        headers: [
+          {
+            key: 'X-Robots-Tag',
+            value: 'noindex, nofollow',
+          },
+        ],
+      },
+    ]
   },
 }

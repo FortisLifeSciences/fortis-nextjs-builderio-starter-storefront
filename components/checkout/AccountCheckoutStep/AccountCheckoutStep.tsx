@@ -47,8 +47,19 @@ import {
 } from '@/components/common'
 import { toE164PhoneNumber } from '@/components/common/KiboPhoneInput/KiboPhoneInput'
 import { useAuthContext } from '@/context'
-import { useGetCurrentCustomer, useGetCustomerAccountContact, useUpdateOrder } from '@/hooks'
-import { AccountType, CurrencyCode, PaymentType, PaymentWorkflow } from '@/lib/constants'
+import {
+  useGetCurrentCustomer,
+  useGetCustomerAccountContact,
+  useUpdateOrder,
+  useValidateCustomerAddress,
+} from '@/hooks'
+import {
+  AccountType,
+  CountryCode,
+  CurrencyCode,
+  PaymentType,
+  PaymentWorkflow,
+} from '@/lib/constants'
 import { cardGetters, orderGetters, userGetters } from '@/lib/getters'
 import {
   buildCardPaymentActionForCheckoutParams,
@@ -56,6 +67,7 @@ import {
   getCvvLengthForCardType,
   tokenizeCreditCardPayment,
 } from '@/lib/helpers'
+import { matchesValidatedAddress } from '@/lib/helpers/matchesValidatedAddress'
 import {
   CARDHOLDER_NAME_MAX_LENGTH,
   isCardholderNameValid,
@@ -84,6 +96,7 @@ import type {
   CrPurchaseOrderPayment,
   CustomerContactCollection,
   CustomerPurchaseOrderAccount,
+  CuAddress,
   Maybe,
   PaymentActionInput,
 } from '@/lib/gql/types'
@@ -233,8 +246,10 @@ const AccountCheckoutStep = (props: AccountCheckoutStepProps) => {
   const { publicRuntimeConfig } = getConfig()
   const pciHost = publicRuntimeConfig?.pciHost
   const apiHost = publicRuntimeConfig?.apiHost as string
+  const allowInvalidAddresses = publicRuntimeConfig?.allowInvalidAddresses
   const { user } = useAuthContext()
   const { updateOrder } = useUpdateOrder()
+  const { validateCustomerAddress } = useValidateCustomerAddress()
   const queryClient = useQueryClient()
   const { data: customerAccountForShippingPreference } = useGetCurrentCustomer()
   const shippingPreferenceAttr = customerAccountForShippingPreference?.attributes?.find(
@@ -854,6 +869,44 @@ const AccountCheckoutStep = (props: AccountCheckoutStepProps) => {
     setIsPlacingOrder(true)
     setPlaceOrderError('')
     try {
+      const billingAddressToValidate: CuAddress | undefined = isPurchaseOrder
+        ? billingAddressSameAsShipping
+          ? undefined
+          : {
+              address1: billingAddressOverride.address1,
+              address2: billingAddressOverride.address2,
+              countryCode: billingAddressOverride.countryCode,
+              stateOrProvince: billingAddressOverride.stateOrProvince,
+              cityOrTown: billingAddressOverride.cityOrTown,
+              postalOrZipCode: billingAddressOverride.postalOrZipCode,
+            }
+        : !selectedSavedCard && !billingSameAsShipping
+        ? (billingContactForm?.address as CuAddress | undefined)
+        : undefined
+
+      if (!allowInvalidAddresses && billingAddressToValidate?.countryCode === CountryCode.US) {
+        let candidates: Maybe<CuAddress>[] | undefined | null
+        try {
+          candidates = await validateCustomerAddress.mutateAsync({
+            addressValidationRequestInput: { address: billingAddressToValidate },
+          })
+        } catch (error) {
+          console.error('Error: validate billing address', error)
+          setPlaceOrderError(t('unable-to-validate-billing-address'))
+          return
+        }
+
+        if (
+          !candidates?.some(
+            (candidate: Maybe<CuAddress>) =>
+              candidate && matchesValidatedAddress(billingAddressToValidate, candidate)
+          )
+        ) {
+          setPlaceOrderError(t('unable-to-validate-billing-address'))
+          return
+        }
+      }
+
       const paymentAction = isPurchaseOrder
         ? buildPurchaseOrderPaymentAction()
         : selectedSavedCard

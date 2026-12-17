@@ -334,7 +334,7 @@ const ContactShippingForm = (props: ContactShippingFormProps) => {
     setFocus,
     formState: { errors, isValid, isDirty },
   } = useForm<ContactShippingFormData>({
-    mode: 'onChange',
+    mode: 'all',
     reValidateMode: 'onBlur',
     defaultValues: {
       workEmail: checkout?.email ?? '',

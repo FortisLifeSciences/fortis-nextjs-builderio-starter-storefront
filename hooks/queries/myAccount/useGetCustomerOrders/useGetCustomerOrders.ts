@@ -73,10 +73,14 @@ const getOrders = async (params: UseUserOrder) => {
     return response?.orders
   }
 
-  // Search text: load all orders (no search filter, no time filter), then match here
+  // Search text: fetch server-side with the time/status filters still applied, then
+  // apply the client-side text match on top so both conditions AND together. The
+  // searchTerm itself is excluded from the server filter because the client matcher
+  // covers product name / variation code / option values, which the server-side
+  // `items.productCode cont` filter would otherwise exclude.
   const fetchVars = buildOrdersFilterParams({
-    status: params.status,
-    sortBy: params.sortBy,
+    ...params,
+    searchTerm: undefined,
     startIndex: 0,
     pageSize: FETCH_PAGE_SIZE,
   })

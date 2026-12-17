@@ -1,4 +1,4 @@
-import React from 'react'
+import React, { useEffect } from 'react'
 
 import CloseIcon from '@mui/icons-material/Close'
 import DeleteIcon from '@mui/icons-material/Delete'
@@ -72,6 +72,15 @@ const CartSideDrawer = () => {
   const total = orderGetters.getTotal(cart)
 
   const handleClose = () => toggleCartDrawer(false)
+
+  // The cart cache lives per browser tab, so items added in another tab (e.g. a
+  // reorder in a duplicated tab) are invisible to this tab's stale cache. Refetch
+  // whenever the drawer is opened so the displayed cart always matches the server.
+  useEffect(() => {
+    if (isCartDrawerVisible) {
+      queryClient.invalidateQueries({ queryKey: cartKeys.all })
+    }
+  }, [isCartDrawerVisible, queryClient])
 
   const refreshCheckoutQueries = () =>
     Promise.all([

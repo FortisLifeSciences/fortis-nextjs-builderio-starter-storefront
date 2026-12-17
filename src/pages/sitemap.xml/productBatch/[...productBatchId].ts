@@ -13,6 +13,7 @@ interface RedirectEntry {
 
 const CACHE_CONTROL = 'public, s-maxage=86400, stale-while-revalidate=604800, stale-if-error=604800'
 const KIBO_REQUEST_TIMEOUT_MS = 10_000
+const PDP_REDESIGN_DATE = '2026-10-28'
 
 // Fetch data using cursor
 
@@ -114,9 +115,13 @@ function generateSiteMap(categoryItems: any) {
         console.warn('Invalid product URL:', productUrl)
       }
 
-      const lastmod = product?.updateDate
+      if (!product.updateDate) {
+        console.warn('Product sitemap is missing updateDate:', product.productCode)
+      }
+      const productUpdateDate = product.updateDate
         ? new Date(product.updateDate).toISOString().split('T')[0]
-        : new Date().toISOString().split('T')[0]
+        : PDP_REDESIGN_DATE
+      const lastmod = productUpdateDate > PDP_REDESIGN_DATE ? productUpdateDate : PDP_REDESIGN_DATE
 
       return {
         url: productUrl,

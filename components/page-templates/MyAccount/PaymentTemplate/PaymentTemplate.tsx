@@ -5,6 +5,7 @@ import { Box, Button, CircularProgress, NoSsr, Typography } from '@mui/material'
 import { useTranslation } from 'next-i18next'
 
 import SavedCardRow from './SavedCardRow'
+import RecaptchaNotice from '@/components/common/RecaptchaNotice'
 import { ConfirmationDialog } from '@/components/dialogs'
 import { PaymentMethod } from '@/components/my-account'
 import {
@@ -36,6 +37,7 @@ interface PaymentTemplateProps {
   user: CustomerAccount
   cards: CardCollection
   contacts: CustomerContactCollection
+  isRecaptchaEnabled: boolean
   onSave: (
     address: BillingAddress,
     card: CardType,
@@ -64,7 +66,7 @@ const styles = {
 }
 
 const PaymentTemplate = (props: PaymentTemplateProps) => {
-  const { user, cards, contacts, onSave } = props
+  const { user, cards, contacts, isRecaptchaEnabled, onSave } = props
   const { t } = useTranslation('common')
 
   const { showModal, closeModal } = useModalContext()
@@ -303,6 +305,7 @@ const PaymentTemplate = (props: PaymentTemplateProps) => {
                         onSave={handleSave}
                         onClose={closeCardForm}
                       />
+                      {isRecaptchaEnabled && <RecaptchaNotice />}
                     </>
                   )}
                 </Box>
