@@ -20,6 +20,7 @@ import {
   useCurrentRefinements,
   Hits,
   Pagination,
+  useInstantSearch,
 } from 'react-instantsearch-hooks-web'
 
 import { FullWidthDivider } from '@/components/common'
@@ -247,22 +248,27 @@ const MyHitsComponent = ({
   categoryCode,
   facets,
   searchableAttributes,
+  savedScrollY,
 }: {
   categoryCode: string
   facets: any
   searchableAttributes: any
+  savedScrollY?: number
 }) => {
   const infiniteHits = useInfiniteHits<BaseHit>(),
     results = infiniteHits.results,
     theme = useTheme(),
     isMobile = useMediaQuery(theme.breakpoints.down('md'))
   const { t } = useTranslation('common')
+  const { status } = useInstantSearch()
 
   const algoliaQueryId = localStorage.getItem('algoliaQueryId')
   if (algoliaQueryId || algoliaQueryId !== '') {
     localStorage.setItem('algoliaQueryId', '')
   }
   const [isFilterOpen, setIsFilterOpen] = useState(false)
+  const hasRestoredScroll = useRef(false)
+  const isRestoringSavedScroll = useRef(savedScrollY !== undefined)
   const currentRefinements = useCurrentRefinements().items
   const refinementSignature = JSON.stringify(
     currentRefinements.map(({ attribute, refinements }) => [
@@ -285,6 +291,33 @@ const MyHitsComponent = ({
   const shouldScrollToResults = useRef(false)
 
   useEffect(() => {
+    if (hasRestoredScroll.current || savedScrollY === undefined) return
+    if (status !== 'idle') return
+    const hasHits = infiniteHits.hits.length > 0
+    let tries = 0
+    let frame = 0
+
+    const tryRestore = () => {
+      const maxScroll = document.documentElement.scrollHeight - window.innerHeight
+      const pageIsTallEnough = maxScroll >= savedScrollY
+
+      if (pageIsTallEnough || tries >= 60) {
+        if (hasHits || pageIsTallEnough) {
+          window.scrollTo({ top: savedScrollY, behavior: 'auto' })
+        }
+        hasRestoredScroll.current = true
+        isRestoringSavedScroll.current = false
+        return
+      }
+      tries += 1
+      frame = window.requestAnimationFrame(tryRestore)
+    }
+
+    frame = window.requestAnimationFrame(tryRestore)
+    return () => window.cancelAnimationFrame(frame)
+  }, [infiniteHits.hits.length, savedScrollY, status])
+
+  useEffect(() => {
     if (isFilterOpen || !shouldScrollToResults.current) return
 
     shouldScrollToResults.current = false
@@ -295,6 +328,11 @@ const MyHitsComponent = ({
   }, [isFilterOpen])
 
   useEffect(() => {
+    if (isRestoringSavedScroll.current) {
+      previousRefinementSignature.current = refinementSignature
+      return
+    }
+
     if (previousRefinementSignature.current === refinementSignature) return
 
     previousRefinementSignature.current = refinementSignature
@@ -526,7 +564,7 @@ const CategoryPage: NextPage<CategoryPageType> = (props) => {
   const router = useRouter()
   const { publicRuntimeConfig } = getConfig()
   const categoryCode = (props.categoryCode as string) || (router.query.categoryCode as string)
-  const { initialUiState, onStateChange } = useCategorySearchHistory(categoryCode)
+  const { initialUiState, onStateChange, savedScrollY } = useCategorySearchHistory(categoryCode)
   const facets = props.facets
   const searchableAttributes = props.searchableAttributes
   const [analyticsConsent, setAnalyticsConsent] = useState(false)
@@ -612,6 +650,7 @@ const CategoryPage: NextPage<CategoryPageType> = (props) => {
           categoryCode={categoryCode}
           facets={facets}
           searchableAttributes={searchableAttributes}
+          savedScrollY={savedScrollY}
         />
       </InstantSearch>
     </>
