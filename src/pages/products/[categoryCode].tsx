@@ -460,7 +460,15 @@ const MyHitsComponent = ({
             <Box sx={{ ...PLPStyles.totalResults, marginTop: 0 }}>
               {t('no-of-products', { count: results?.nbHits ?? 0 })}
             </Box>
-            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <Box
+              sx={{
+                display: 'flex',
+                flexWrap: { xs: 'wrap', md: 'nowrap' },
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: { xs: '6px', md: 0 },
+              }}
+            >
               <Box sx={{ ...PLPStyles.filterBy, minWidth: 'auto', marginTop: 0 }}>
                 <IconButton
                   onClick={() => setIsFilterOpen(!isFilterOpen)}
@@ -482,7 +490,7 @@ const MyHitsComponent = ({
                 </IconButton>
               </Box>
               <CustomSortBy items={sortingOptions} />
-              <ProductViewSwitch sx={{ marginLeft: '12px' }} />
+              <ProductViewSwitch sx={{ marginLeft: { xs: 'auto', md: '12px' } }} />
             </Box>
           </Box>
           <Box
