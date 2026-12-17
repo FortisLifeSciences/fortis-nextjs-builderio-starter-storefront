@@ -1479,7 +1479,6 @@
 .formatLink svg,
 .resourceCard a svg,
 .seeMore svg,
-.ctaLink svg,
 .supportArrow svg {
   fill: none;
   stroke: currentColor;
@@ -1537,77 +1536,6 @@
 .citationTrack {
   display: block;
   margin-top: 4px;
-}
-
-.publicationCta {
-  position: relative;
-  overflow: hidden;
-  margin-top: 28px;
-  width: 100%;
-  min-height: 74px;
-  border-radius: 14px;
-  background: #3129a0;
-  color: #fff;
-  padding: 12px 24px;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  column-gap: 24px;
-  row-gap: 10px;
-}
-
-.ctaCopy {
-  position: relative;
-  z-index: 1;
-  color: #fff;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  align-items: flex-start;
-  flex: 0 0 auto;
-  min-width: 0;
-  text-align: left;
-}
-
-.ctaCopy strong {
-  font-size: 14px;
-}
-
-.ctaCopy span {
-  display: block;
-  font-size: 12px;
-  line-height: 1.45;
-  font-weight: 400;
-}
-
-.ctaLink {
-  position: relative;
-  z-index: 1;
-  color: #fff;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  flex: 0 0 auto;
-  margin: 0;
-  font-size: 12px;
-  font-weight: 700;
-  white-space: nowrap;
-}
-
-.ctaLink svg {
-  width: 14px;
-  height: 14px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2.2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  transition: transform 0.18s ease;
-}
-
-.ctaLink:hover svg {
-  transform: translateX(4px);
 }
 
 /* ---------- related ---------- */
@@ -2427,15 +2355,6 @@
 
   .formatTitle {
     padding-right: 70px;
-  }
-
-  .ctaCopy {
-    flex: 1 1 100%;
-    width: 100%;
-  }
-
-  .ctaLink {
-    margin-right: auto;
   }
 
   .lightbox {
