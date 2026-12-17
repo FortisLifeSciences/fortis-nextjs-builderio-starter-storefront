@@ -185,7 +185,7 @@ const ProductHitGridView = ({
             <Box sx={CardLayout.cardLinkBody}>
               <Box>
                 {newProduct ? (
-                  <Box sx={ProductCardStyles.newTag}>New</Box>
+                  <Box sx={ProductCardStyles.newTag}>NEW!</Box>
                 ) : newVariantProduct ? (
                   <Box
                     sx={ProductCardStyles.newVariantTag}
