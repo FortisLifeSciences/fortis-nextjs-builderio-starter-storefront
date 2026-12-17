@@ -25,7 +25,7 @@ import {
 
 import { FullWidthDivider } from '@/components/common'
 import { PLPStyles } from '@/components/page-templates/ProductListingTemplate/ProductListingTemplate.styles'
-import { ProductHitGridView } from '@/components/product'
+import { ProductHitGridView, ProductViewSwitch, useProductView } from '@/components/product'
 import CustomRefinementList from '@/components/product/AlgoliaFacets/CustomRefinementList'
 import CustomSortBy from '@/components/product/AlgoliaFacets/CustomSortBy'
 import DesktopRefinement from '@/components/product/AlgoliaFacets/DesktopRefinment'
@@ -267,6 +267,7 @@ const MyHitsComponent = ({
     localStorage.setItem('algoliaQueryId', '')
   }
   const [isFilterOpen, setIsFilterOpen] = useState(false)
+  const [productView] = useProductView()
   const hasRestoredScroll = useRef(false)
   const isRestoringSavedScroll = useRef(savedScrollY !== undefined)
   const currentRefinements = useCurrentRefinements().items
@@ -523,7 +524,15 @@ const MyHitsComponent = ({
             <Box sx={{ ...PLPStyles.totalResults, marginTop: 0 }}>
               {t('no-of-products', { count: results?.nbHits ?? 0 })}
             </Box>
-            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <Box
+              sx={{
+                display: 'flex',
+                flexWrap: { xs: 'wrap', md: 'nowrap' },
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: { xs: '6px', md: 0 },
+              }}
+            >
               <Box sx={{ ...PLPStyles.filterBy, minWidth: 'auto', marginTop: 0 }}>
                 <IconButton
                   onClick={() => setIsFilterOpen(!isFilterOpen)}
@@ -545,9 +554,13 @@ const MyHitsComponent = ({
                 </IconButton>
               </Box>
               <CustomSortBy items={sortingOptions} />
+              <ProductViewSwitch sx={{ marginLeft: { xs: 'auto', md: '12px' } }} />
             </Box>
           </Box>
-          <Box className="product-grid-view" sx={{ marginLeft: '0 !important', marginTop: '18px' }}>
+          <Box
+            className={`product-grid-view${productView === 'list' ? ' is-list-view' : ''}`}
+            sx={{ marginLeft: '0 !important', marginTop: '18px' }}
+          >
             <Hits hitComponent={ProductHitGridView} />
           </Box>
         </Box>

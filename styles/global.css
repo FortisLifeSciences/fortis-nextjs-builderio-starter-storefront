@@ -1127,6 +1127,43 @@ section[data-autocomplete-source-id='builder-page'] {
   margin-bottom: 0;
   min-width: 0;
 }
+/* List view (view switch on the PLP and search pages): one full-width card per row. */
+@media (min-width: 768px) {
+  .product-grid-view.is-list-view .ais-Hits-list,
+  .rightSearchContainer .product-grid-view.is-list-view .productviewstructure {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+/* Grid view on phones: two text-only columns with a divider (the list view keeps one row per card). */
+@media (max-width: 767px) {
+  body .product-grid-view:not(.is-list-view) .ais-Hits-list,
+  body .rightSearchContainer .product-grid-view:not(.is-list-view) .productviewstructure {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  body
+    .product-grid-view:not(.is-list-view)
+    .ais-Hits-item:nth-child(odd)
+    [data-testid='product-card'],
+  body
+    .product-grid-view:not(.is-list-view)
+    .productviewlistItem:nth-child(odd)
+    [data-testid='product-card'] {
+    padding: 0 12px 0 16px;
+    border-right: 1px solid #eaeaf1;
+  }
+
+  body
+    .product-grid-view:not(.is-list-view)
+    .ais-Hits-item:nth-child(even)
+    [data-testid='product-card'],
+  body
+    .product-grid-view:not(.is-list-view)
+    .productviewlistItem:nth-child(even)
+    [data-testid='product-card'] {
+    padding: 0 16px 0 12px;
+  }
+}
 .rightSearchContainer .AlgoliaPagination {
   margin-top: 30px;
 }
