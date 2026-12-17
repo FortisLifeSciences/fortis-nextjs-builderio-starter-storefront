@@ -13,6 +13,7 @@ import SessionExpiredHandler from '@/components/common/SessionExpiredHandler/Ses
 import { Footer, FortisHeader } from '@/components/layout'
 import { isTransparentPagePath } from '@/components/layout/AppHeader/transparentPages'
 import { hasSavedCategoryScroll } from '@/components/product/AlgoliaFacets/useCategorySearchHistory'
+import { hasSavedSearchScroll } from '@/components/product/AlgoliaFacets/useSearchFiltersHistory'
 import {
   AuthContextProvider,
   ModalContextProvider,
@@ -79,6 +80,7 @@ const DefaultLayout = ({ pageProps, children }: { pageProps: any; children: Reac
     if (window.location.hash) return
     const forceTop = () => {
       if (router.pathname === '/products/[categoryCode]' && hasSavedCategoryScroll()) return
+      if (router.pathname === '/search' && hasSavedSearchScroll()) return
       window.scrollTo(0, 0)
       if (document.documentElement) document.documentElement.scrollTop = 0
       if (document.body) document.body.scrollTop = 0
