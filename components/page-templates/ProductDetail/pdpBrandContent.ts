@@ -35,13 +35,6 @@ export interface PdpResourceCard {
   newTab?: boolean
 }
 
-export interface PdpPublicationCta {
-  title: string
-  copy: string
-  ctaLabel: string
-  href: string
-}
-
 export interface PdpSecondaryCta {
   label: string
   href: string
@@ -54,16 +47,8 @@ export interface PdpBrandContent {
   brandCard?: PdpBrandCardContent
   services: PdpServiceCard[]
   resources: PdpResourceCard[]
-  publicationCta?: PdpPublicationCta
   secondaryCtas: PdpSecondaryCta[]
   relatedCtaLabel: string
-}
-
-const SHARED_PUBLICATION_CTA: PdpPublicationCta = {
-  title: 'Using this product in your research?',
-  copy: 'Published applications help other scientists evaluate reagents and accelerate assay development.',
-  ctaLabel: 'Upload Your Publication',
-  href: '/contact-us',
 }
 
 const CONTACT_ROWS: PdpSupportRow[] = [
@@ -166,7 +151,6 @@ export const PDP_BRAND_CONTENT: Record<PdpBrandKey, PdpBrandContent> = {
         'Bulk quantities, custom formulations and gold conjugation option are available to support your projects needs.',
       ],
     },
-    publicationCta: SHARED_PUBLICATION_CTA,
     secondaryCtas: [
       { label: 'Request a Sample', href: '/contact-us', variant: 'filled' },
       { label: 'Order in Bulk', href: '/bulk-custom-oem', variant: 'outline', bulk: true },
@@ -240,7 +224,6 @@ export const PDP_BRAND_CONTENT: Record<PdpBrandKey, PdpBrandContent> = {
       ],
       href: 'https://www.fortislife.com/bethyl-laboratories',
     },
-    publicationCta: SHARED_PUBLICATION_CTA,
     secondaryCtas: [
       { label: 'Bulk Request', href: '/bulk-custom-oem', variant: 'outline', bulk: true },
     ],
@@ -259,7 +242,6 @@ export const PDP_BRAND_CONTENT: Record<PdpBrandKey, PdpBrandContent> = {
         'Custom Discovery Services',
       ],
     },
-    publicationCta: SHARED_PUBLICATION_CTA,
     secondaryCtas: [
       { label: 'Bulk Request', href: '/bulk-custom-oem', variant: 'outline', bulk: true },
     ],
@@ -269,7 +251,6 @@ export const PDP_BRAND_CONTENT: Record<PdpBrandKey, PdpBrandContent> = {
   },
   default: {
     supportRows: [...CONTACT_ROWS, technicalSupportRow('50+ years of antibody expertise')],
-    publicationCta: SHARED_PUBLICATION_CTA,
     secondaryCtas: [],
     relatedCtaLabel: 'See Product Details',
     services: [],
