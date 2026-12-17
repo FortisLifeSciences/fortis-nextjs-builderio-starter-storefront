@@ -1,3 +1,7 @@
+const PHONE = '@media (max-width: 767px)'
+const FROM_TABLET = '@media (min-width: 768px)'
+const LIST_IMAGE_WIDTH = '220px'
+
 export const ProductHitGridViewStyles = {
   main: {
     '& a': {
@@ -220,6 +224,105 @@ export const ProductHitGridViewStyles = {
         backgroundColor: '#231D77',
         borderColor: '#231D77',
         boxShadow: 'none',
+      },
+    },
+  },
+  viewSwitch: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    flexShrink: 0,
+    boxSizing: 'border-box',
+    height: '44px',
+    padding: '3px',
+    border: '1px solid #EAEAF1',
+    borderRadius: '10px',
+    backgroundColor: '#FFFFFF',
+    [PHONE]: {
+      display: 'none',
+    },
+  },
+  viewSwitchButton: {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    width: '36px',
+    height: '36px',
+    padding: 0,
+    border: 0,
+    borderRadius: '7px',
+    backgroundColor: 'transparent',
+    color: '#8B8AA0',
+    cursor: 'pointer',
+    '&:hover': {
+      color: '#30299A',
+    },
+    '&:focus-visible': {
+      outline: '2px solid #30299A',
+      outlineOffset: '3px',
+    },
+    '&[aria-pressed="true"]': {
+      backgroundColor: '#30299A',
+      color: '#FFFFFF',
+    },
+    '& svg': {
+      display: 'block',
+      width: '16px',
+      height: '16px',
+      flexShrink: 0,
+      fill: 'none',
+      stroke: 'currentColor',
+      strokeWidth: 1.8,
+      strokeLinecap: 'round',
+      strokeLinejoin: 'round',
+    },
+  },
+  listMain: {
+    [FROM_TABLET]: {
+      maxWidth: 'none',
+      height: 'auto',
+    },
+  },
+  listCardRoot: {
+    [FROM_TABLET]: {
+      maxWidth: 'none',
+      height: 'auto',
+      minHeight: LIST_IMAGE_WIDTH,
+      paddingLeft: LIST_IMAGE_WIDTH,
+      '& .product-image': {
+        position: 'absolute',
+        top: 0,
+        bottom: 0,
+        left: 0,
+        width: LIST_IMAGE_WIDTH,
+        height: 'auto',
+        aspectRatio: 'auto',
+        borderRight: '1px solid #F2F2F7',
+      },
+      '& .product-info': {
+        padding: '18px 22px',
+      },
+      '& [data-testid="product-card-buy-box"]': {
+        padding: '0 22px 18px',
+      },
+      '& [data-testid="product-card-price-line"]': {
+        display: 'flex',
+        flexWrap: 'wrap',
+        alignItems: 'baseline',
+        columnGap: '8px',
+      },
+      '& [data-testid="product-card-price-line"] > p + p': {
+        marginTop: 0,
+        '&::before': {
+          content: '"·"',
+          marginRight: '8px',
+        },
+      },
+      '&& .product-info .MuiButton-root, && [data-testid="product-card-buy-box"] .MuiButton-root': {
+        width: 'max-content',
+        maxWidth: '100%',
+        minWidth: '150px',
+        paddingLeft: '20px !important',
+        paddingRight: '20px !important',
       },
     },
   },

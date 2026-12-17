@@ -1,7 +1,7 @@
-import React from 'react'
+import React, { useSyncExternalStore } from 'react'
 
 import { ArrowForwardIos } from '@mui/icons-material'
-import { Box, Button, Typography, Card, CardMedia } from '@mui/material'
+import { Box, Button, Typography, Card, CardMedia, SxProps, Theme } from '@mui/material'
 import Link from 'next/link'
 
 import { KiboImage } from '@/components/common'
@@ -78,6 +78,84 @@ const pdpBrandLogos: Record<string, string> = {
   fortis: fortis.src,
 }
 
+export type ProductView = 'grid' | 'list'
+
+const DEFAULT_PRODUCT_VIEW: ProductView = 'grid'
+
+let currentProductView: ProductView = DEFAULT_PRODUCT_VIEW
+const productViewListeners = new Set<() => void>()
+
+const getProductView = (): ProductView => currentProductView
+
+const subscribeToProductView = (listener: () => void) => {
+  productViewListeners.add(listener)
+  return () => {
+    productViewListeners.delete(listener)
+  }
+}
+
+const setProductView = (view: ProductView) => {
+  if (view === currentProductView) return
+  currentProductView = view
+  productViewListeners.forEach((listener) => listener())
+}
+
+export const useProductView = (): [ProductView, (view: ProductView) => void] => {
+  const view = useSyncExternalStore(subscribeToProductView, getProductView, getProductView)
+  return [view, setProductView]
+}
+
+const PRODUCT_VIEW_OPTIONS: { view: ProductView; label: string; icon: JSX.Element }[] = [
+  {
+    view: 'grid',
+    label: 'Grid view',
+    icon: (
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <rect x="3" y="3" width="7" height="7" />
+        <rect x="14" y="3" width="7" height="7" />
+        <rect x="3" y="14" width="7" height="7" />
+        <rect x="14" y="14" width="7" height="7" />
+      </svg>
+    ),
+  },
+  {
+    view: 'list',
+    label: 'List view',
+    icon: (
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M4 6h2M10 6h10M4 12h2M10 12h10M4 18h2M10 18h10" />
+      </svg>
+    ),
+  },
+]
+
+export const ProductViewSwitch = ({ sx }: { sx?: SxProps<Theme> }): JSX.Element => {
+  const [view, setView] = useProductView()
+
+  return (
+    <Box
+      role="group"
+      aria-label="Product view"
+      data-testid="product-view-switch"
+      sx={[ProductCardStyles.viewSwitch, ...(Array.isArray(sx) ? sx : [sx])]}
+    >
+      {PRODUCT_VIEW_OPTIONS.map((option) => (
+        <Box
+          key={option.view}
+          component="button"
+          type="button"
+          aria-label={option.label}
+          aria-pressed={view === option.view}
+          onClick={() => setView(option.view)}
+          sx={ProductCardStyles.viewSwitchButton}
+        >
+          {option.icon}
+        </Box>
+      ))}
+    </Box>
+  )
+}
+
 type ProductHitGridViewProps = {
   hit: Product
   algoliaIndex?: string
@@ -93,6 +171,7 @@ const ProductHitGridView = ({
   queryId,
   dataInsideMethod,
 }: ProductHitGridViewProps): JSX.Element => {
+  const isListView = useProductView()[0] === 'list'
   const placeholderImageUrl = DefaultImage,
     kiboImagesData = hit?.product_images,
     variationProductCode = hit?.sku,
@@ -156,12 +235,23 @@ const ProductHitGridView = ({
   return (
     <>
       <Box
-        sx={[ProductCardStyles.main, CardLayout.main]}
+        sx={[
+          ProductCardStyles.main,
+          CardLayout.main,
+          isListView ? ProductCardStyles.listMain : null,
+        ]}
         data-id={hit.plp_catalog_number}
         className="product-card"
         data-index={algoliaIndex || 'products'}
       >
-        <Card sx={[ProductCardStyles.cardRoot, CardLayout.cardRoot]} data-testid="product-card">
+        <Card
+          sx={[
+            ProductCardStyles.cardRoot,
+            CardLayout.cardRoot,
+            isListView ? ProductCardStyles.listCardRoot : null,
+          ]}
+          data-testid="product-card"
+        >
           <Link
             href={`/product/${productCode}`}
             as={productHref}

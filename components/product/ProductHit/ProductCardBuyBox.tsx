@@ -307,7 +307,7 @@ const ProductCardBuyBox = (props: ProductCardBuyBoxProps): JSX.Element | null =>
 
   return (
     <Box sx={styles.buyBox} data-testid="product-card-buy-box">
-      <Box sx={styles.priceLine}>
+      <Box sx={styles.priceLine} data-testid="product-card-price-line">
         {priceText !== null ? (
           <Typography variant="inherit" component="p" sx={styles.price}>
             {priceText}

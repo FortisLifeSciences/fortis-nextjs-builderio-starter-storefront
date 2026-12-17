@@ -25,7 +25,7 @@ import {
 
 import { FullWidthDivider } from '@/components/common'
 import { PLPStyles } from '@/components/page-templates/ProductListingTemplate/ProductListingTemplate.styles'
-import { ProductHitGridView } from '@/components/product'
+import { ProductHitGridView, ProductViewSwitch, useProductView } from '@/components/product'
 import CustomRefinementList from '@/components/product/AlgoliaFacets/CustomRefinementList'
 import CustomSortBy from '@/components/product/AlgoliaFacets/CustomSortBy'
 import DesktopRefinement from '@/components/product/AlgoliaFacets/DesktopRefinment'
@@ -269,6 +269,7 @@ const MyHitsComponent = ({
   const [isFilterOpen, setIsFilterOpen] = useState(false)
   const hasRestoredScroll = useRef(false)
   const isRestoringSavedScroll = useRef(savedScrollY !== undefined)
+  const [productView] = useProductView()
   const currentRefinements = useCurrentRefinements().items
   const refinementSignature = JSON.stringify(
     currentRefinements.map(({ attribute, refinements }) => [
@@ -545,9 +546,13 @@ const MyHitsComponent = ({
                 </IconButton>
               </Box>
               <CustomSortBy items={sortingOptions} />
+              <ProductViewSwitch sx={{ marginLeft: '12px' }} />
             </Box>
           </Box>
-          <Box className="product-grid-view" sx={{ marginLeft: '0 !important', marginTop: '18px' }}>
+          <Box
+            className={`product-grid-view${productView === 'list' ? ' is-list-view' : ''}`}
+            sx={{ marginLeft: '0 !important', marginTop: '18px' }}
+          >
             <Hits hitComponent={ProductHitGridView} />
           </Box>
         </Box>
