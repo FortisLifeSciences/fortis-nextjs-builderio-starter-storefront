@@ -248,7 +248,7 @@ const ProductHitGridView = ({
           sx={[
             ProductCardStyles.cardRoot,
             CardLayout.cardRoot,
-            isListView ? ProductCardStyles.listCardRoot : null,
+            isListView ? ProductCardStyles.listCardRoot : ProductCardStyles.gridCardRoot,
           ]}
           data-testid="product-card"
         >
@@ -272,7 +272,7 @@ const ProductHitGridView = ({
                 : 'product-card'
             }
           >
-            <Box sx={CardLayout.cardLinkBody}>
+            <Box className="product-card-body" sx={CardLayout.cardLinkBody}>
               <Box>
                 {newProduct ? (
                   <Box sx={ProductCardStyles.newTag}>NEW!</Box>
@@ -300,11 +300,7 @@ const ProductHitGridView = ({
                 sx={[
                   ProductCardStyles.cardContent,
                   CardLayout.cardContent,
-                  newProduct
-                    ? CardLayout.cardContentWithNewTag
-                    : newVariantProduct
-                    ? CardLayout.cardContentWithNewVariantTag
-                    : null,
+                  newVariantProduct ? CardLayout.cardContentWithNewVariantTag : null,
                 ]}
                 className="product-info"
               >
@@ -312,13 +308,19 @@ const ProductHitGridView = ({
                   {brandLabel && (
                     <Typography
                       component="span"
+                      className="product-brand"
                       sx={[ProductCardStyles.brandLabel, CardLayout.brandLabel]}
                     >
                       {brandLabel}
                     </Typography>
                   )}
                   {brandLabel && catalogNumber && (
-                    <Box component="span" aria-hidden="true" sx={CardLayout.eyebrowSeparator}>
+                    <Box
+                      component="span"
+                      aria-hidden="true"
+                      className="product-brand-separator"
+                      sx={CardLayout.eyebrowSeparator}
+                    >
                       ·
                     </Box>
                   )}
@@ -330,6 +332,11 @@ const ProductHitGridView = ({
                       {catalogNumber}
                     </Typography>
                   )}
+                  {newProduct && (
+                    <Box component="span" sx={ProductCardStyles.newTagInline}>
+                      NEW!
+                    </Box>
+                  )}
                 </Box>
                 <Typography
                   component="p"
@@ -340,7 +347,10 @@ const ProductHitGridView = ({
                   {sliceValue ? variantProductName : title}
                 </Typography>
                 {tags.length > 0 && (
-                  <Box sx={[ProductCardStyles.tagsRow, CardLayout.tagsRow]}>
+                  <Box
+                    className="product-tags"
+                    sx={[ProductCardStyles.tagsRow, CardLayout.tagsRow]}
+                  >
                     {tags.map((tag, idx) => (
                       <Box
                         key={idx}
@@ -413,7 +423,10 @@ const ProductHitGridView = ({
                   </Box>
                 )}
                 {!showBuyBox && (
-                  <Box sx={[ProductCardStyles.ctaButton, CardLayout.ctaButton]}>
+                  <Box
+                    className="product-cta"
+                    sx={[ProductCardStyles.ctaButton, CardLayout.ctaButton]}
+                  >
                     <Button
                       component="span"
                       endIcon={<ArrowForwardIos sx={{ fontSize: '12px !important' }} />}

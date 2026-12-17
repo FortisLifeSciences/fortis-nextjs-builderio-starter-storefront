@@ -564,6 +564,7 @@ const SearchPage: NextPage<SearchPageType> = (props) => {
                         <Box
                           sx={{
                             display: 'flex',
+                            flexWrap: { xs: 'wrap', md: 'nowrap' },
                             alignItems: 'center',
                             justifyContent: 'space-between',
                             gap: 1,

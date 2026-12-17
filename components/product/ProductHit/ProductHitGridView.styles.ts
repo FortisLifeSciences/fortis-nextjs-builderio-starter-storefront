@@ -60,6 +60,29 @@ export const ProductHitGridViewStyles = {
     fontSize: '13px',
     fontWeight: 700,
     lineHeight: '18px',
+    // On phones the tag moves inline, next to the catalog number (see newTagInline).
+    [PHONE]: {
+      display: 'none',
+    },
+  },
+  newTagInline: {
+    display: 'none',
+    [PHONE]: {
+      display: 'inline-block',
+      alignSelf: 'center',
+      marginLeft: '2px',
+      padding: '1px 6px',
+      borderTopLeftRadius: 0,
+      borderTopRightRadius: '5px',
+      borderBottomRightRadius: 0,
+      borderBottomLeftRadius: '5px',
+      backgroundColor: '#328140',
+      color: '#FFFFFF',
+      fontFamily: 'Poppins',
+      fontSize: '10px',
+      fontWeight: 800,
+      lineHeight: 1.5,
+    },
   },
   newVariantTag: {
     width: 120,
@@ -231,6 +254,8 @@ export const ProductHitGridViewStyles = {
     display: 'inline-flex',
     alignItems: 'center',
     flexShrink: 0,
+    // Pushes the switch to the end of the toolbar row when there is spare room (phones/tablets).
+    marginLeft: 'auto',
     boxSizing: 'border-box',
     height: '44px',
     padding: '3px',
@@ -238,7 +263,7 @@ export const ProductHitGridViewStyles = {
     borderRadius: '10px',
     backgroundColor: '#FFFFFF',
     [PHONE]: {
-      display: 'none',
+      height: '48px',
     },
   },
   viewSwitchButton: {
@@ -253,6 +278,10 @@ export const ProductHitGridViewStyles = {
     backgroundColor: 'transparent',
     color: '#8B8AA0',
     cursor: 'pointer',
+    [PHONE]: {
+      width: '40px',
+      height: '40px',
+    },
     '&:hover': {
       color: '#30299A',
     },
@@ -274,6 +303,66 @@ export const ProductHitGridViewStyles = {
       strokeWidth: 1.8,
       strokeLinecap: 'round',
       strokeLinejoin: 'round',
+    },
+  },
+  // Grid view on phones: two text-only columns (no image, brand or pills). The columns, the
+  // divider and the outer/inner edge padding live in global.css, which knows the odd/even cell.
+  gridCardRoot: {
+    [PHONE]: {
+      '& .product-image, & .product-brand, & .product-brand-separator': {
+        display: 'none',
+      },
+      '& .product-card-body': {
+        flexDirection: 'column',
+        alignItems: 'stretch',
+        padding: '12px 0 0',
+      },
+      '& .product-info': {
+        display: 'flex',
+        flexDirection: 'column',
+      },
+      '&& .productNameStyle': {
+        order: -1,
+        marginTop: 0,
+        marginBottom: '4px',
+        fontSize: '13.5px',
+      },
+      '&& .product-tags, && .product-tags > span': {
+        fontSize: '11.5px',
+      },
+      '& [data-testid="product-card-buy-box"]': {
+        flexDirection: 'column',
+        flexWrap: 'nowrap',
+        alignItems: 'flex-end',
+        justifyContent: 'flex-start',
+        gap: '8px',
+        minHeight: 0,
+        padding: '10px 0 12px',
+        textAlign: 'right',
+      },
+      // The column is too narrow for "Price · N sizes" on one line, so the size goes underneath
+      // (and loses the "/" separator, which would end up alone at the start of the line).
+      '&& [data-testid="product-card-price-line"]': {
+        flexDirection: 'column',
+        alignItems: 'flex-end',
+      },
+      // Cards without a buy box ("View Details") follow the same right-aligned, natural-width rule.
+      '& .product-cta': {
+        alignSelf: 'flex-end',
+      },
+      '&& .product-cta .MuiButton-root': {
+        width: 'auto',
+        padding: '0 14px',
+      },
+      '&& [data-testid="product-card-price-line"] p': {
+        fontSize: '13.5px',
+      },
+      '&& [data-testid="product-card-price-line"] > p + p': {
+        fontSize: '11.5px',
+        '&::before': {
+          content: 'none',
+        },
+      },
     },
   },
   listMain: {
