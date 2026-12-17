@@ -50,7 +50,7 @@ export const ProductHitGridViewStyles = {
     borderTopRightRadius: '8px',
     borderBottomRightRadius: 0,
     borderBottomLeftRadius: '8px',
-    backgroundColor: '#B51232',
+    backgroundColor: '#328140',
     color: '#FFFFFF',
     fontFamily: 'Poppins',
     fontSize: '13px',
