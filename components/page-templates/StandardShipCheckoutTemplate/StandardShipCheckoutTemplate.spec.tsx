@@ -88,6 +88,14 @@ const buildNewCardPayment = (isCardInfoSaved: boolean) => ({
   },
 })
 
+const searchedItems = [
+  {
+    quantity: 2,
+    product: { variationProductCode: 'A300-001A', price: { price: 100, salePrice: 75 } },
+  },
+  { quantity: 1, product: { variationProductCode: 'A300-002A', price: { price: 100 } } },
+]
+
 const CheckoutStepMock = ({
   testId,
   checkout,
@@ -114,6 +122,12 @@ const CheckoutStepMock = ({
       >
         Place Order
       </button>
+      <button
+        type="button"
+        onClick={() => onCreateOrder({ ...checkout, items: searchedItems, total: 250 } as CrOrder)}
+      >
+        Place Order With Searched Items
+      </button>
       <button type="button" onClick={() => placeOrderWithNewCard(false)}>
         Place Order With Card To Save
       </button>
@@ -125,6 +139,12 @@ const CheckoutStepMock = ({
     </div>
   )
 }
+
+const mockAlgoliaInsights = jest.fn()
+jest.mock('search-insights', () => ({
+  __esModule: true,
+  default: (...args: unknown[]) => mockAlgoliaInsights(...args),
+}))
 
 const mockCreateOrder = jest.fn()
 jest.mock('@/hooks/mutations/standardCheckout/useCreateOrder/useCreateOrder', () => ({
@@ -249,6 +269,87 @@ describe('[component] - StandardShipCheckout template', () => {
 
     await waitFor(() => {
       expect(screen.getByTestId('place-order-error')).toHaveTextContent('Order could not be placed')
+    })
+  })
+
+  describe('Algolia purchase event', () => {
+    const giveAnalyticsConsent = () =>
+      localStorage.setItem(
+        'sp_consent',
+        JSON.stringify([{ ComplianceType: 'Analytics', ConsentGiven: true }])
+      )
+
+    const storeQueryIds = () =>
+      localStorage.setItem(
+        'queryIdArray',
+        JSON.stringify([{ ProductCode: 'A300-001A', queryId: 'query-1' }])
+      )
+
+    afterEach(() => localStorage.clear())
+
+    it.each([
+      ['guest', false],
+      ['logged-in', true],
+    ])('should send the purchase for %s shoppers', async (_shopper, isAuthenticated) => {
+      const user = userEvent.setup()
+      giveAnalyticsConsent()
+      storeQueryIds()
+      renderTemplate({ isAuthenticated })
+
+      await user.click(screen.getByRole('button', { name: 'Place Order With Searched Items' }))
+
+      await waitFor(() => expect(mockRouterPush).toHaveBeenCalledTimes(1))
+      expect(mockAlgoliaInsights).toHaveBeenCalledTimes(1)
+      expect(mockAlgoliaInsights).toHaveBeenCalledWith('purchasedObjectIDsAfterSearch', {
+        eventName: 'Algolia Purchase After Search',
+        index: 'products',
+        objectIDs: ['A300-001A', 'A300-002A'],
+        objectData: [
+          { queryID: 'query-1', price: 75, quantity: 2 },
+          { price: 100, quantity: 1 },
+        ],
+        currency: 'USD',
+        value: 250,
+      })
+      expect(localStorage.getItem('queryIdArray')).toBeNull()
+    })
+
+    it('should not send the purchase without analytics consent', async () => {
+      const user = userEvent.setup()
+      storeQueryIds()
+      renderTemplate()
+
+      await user.click(screen.getByRole('button', { name: 'Place Order With Searched Items' }))
+
+      await waitFor(() => expect(mockRouterPush).toHaveBeenCalledTimes(1))
+      expect(mockAlgoliaInsights).not.toHaveBeenCalled()
+    })
+
+    it('should not send the purchase when the order fails', async () => {
+      const user = userEvent.setup()
+      giveAnalyticsConsent()
+      mockCreateOrder.mockRejectedValueOnce(new Error('Order could not be placed'))
+      renderTemplate()
+
+      await user.click(screen.getByRole('button', { name: 'Place Order' }))
+
+      await waitFor(() => {
+        expect(screen.getByTestId('place-order-error')).toHaveTextContent(
+          'Order could not be placed'
+        )
+      })
+      expect(mockAlgoliaInsights).not.toHaveBeenCalled()
+    })
+
+    it('should still open the order confirmation when the event fails', async () => {
+      const user = userEvent.setup()
+      giveAnalyticsConsent()
+      localStorage.setItem('queryIdArray', 'not json')
+      renderTemplate()
+
+      await user.click(screen.getByRole('button', { name: 'Place Order With Searched Items' }))
+
+      await waitFor(() => expect(mockRouterPush).toHaveBeenCalledTimes(1))
     })
   })
 
