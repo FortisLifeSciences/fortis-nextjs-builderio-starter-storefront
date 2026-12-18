@@ -24,6 +24,7 @@ import {
   useCreateCustomerCard,
   useCreateCustomerAddress,
 } from '@/hooks'
+import { sendAlgoliaPurchase } from '@/lib/algoliaInsights'
 import { AccountType, AddressType, PaymentType } from '@/lib/constants'
 import { orderGetters } from '@/lib/getters'
 import { buildCreateCustomerCardParam, buildAddressParams } from '@/lib/helpers'
@@ -185,6 +186,7 @@ const StandardShipCheckoutTemplate = (props: StandardShipCheckoutProps) => {
       }
       const affiliation = process.env.NEXT_PUBLIC_KIBO_HOST
       purchaseGTM(order as CrOrder, user?.userId, affiliation)
+      sendAlgoliaPurchase(order as CrOrder)
 
       router.push({ pathname: '/order-confirmation', query: { checkoutId: order.id } })
     } catch (error) {
