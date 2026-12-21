@@ -19,6 +19,90 @@ const getHistoryKey = (): string | undefined => {
   return typeof key === 'string' ? key : undefined
 }
 
+const urlStorageKey = () => `search-view:${window.location.pathname}${window.location.search}`
+
+const isSavedFilters = (value: unknown): value is SavedFilters => {
+  if (typeof value !== 'object' || value === null) return false
+  const saved = value as Partial<SavedFilters>
+  return (
+    typeof saved.query === 'string' &&
+    typeof saved.filters === 'object' &&
+    saved.filters !== null &&
+    (saved.scrollY === undefined ||
+      (typeof saved.scrollY === 'number' && Number.isFinite(saved.scrollY))) &&
+    (saved.sortIndex === undefined || typeof saved.sortIndex === 'string') &&
+    (saved.page === undefined || (typeof saved.page === 'number' && Number.isFinite(saved.page)))
+  )
+}
+
+const readSessionEntry = (): SavedFilters | undefined => {
+  try {
+    const stored = window.sessionStorage.getItem(urlStorageKey())
+    if (!stored) return undefined
+    const parsed: unknown = JSON.parse(stored)
+    return isSavedFilters(parsed) ? parsed : undefined
+  } catch {
+    return undefined
+  }
+}
+
+const writeSessionEntry = (entry: SavedFilters) => {
+  try {
+    window.sessionStorage.setItem(urlStorageKey(), JSON.stringify(entry))
+  } catch {
+    // Session storage may be unavailable or full.
+  }
+}
+
+const getPageScrollElements = (): HTMLElement[] =>
+  [
+    document.documentElement,
+    document.body,
+    document.getElementById('__next'),
+    document.getElementById('main-content'),
+  ].filter((element): element is HTMLElement => element !== null)
+
+const getCurrentScrollY = () =>
+  Math.max(window.scrollY, ...getPageScrollElements().map((element) => element.scrollTop))
+
+const getMaxScrollY = () =>
+  Math.max(
+    document.documentElement.scrollHeight - window.innerHeight,
+    ...getPageScrollElements().map((element) => element.scrollHeight - element.clientHeight)
+  )
+
+const restoreScrollY = (scrollY: number) => {
+  window.scrollTo({ top: scrollY, behavior: 'auto' })
+  getPageScrollElements().forEach((element) => {
+    element.scrollTop = scrollY
+  })
+}
+
+const isBackForwardDocumentLoad = (): boolean => {
+  try {
+    const nav = performance.getEntriesByType('navigation')[0] as
+      | PerformanceNavigationTiming
+      | undefined
+    return nav?.type === 'back_forward'
+  } catch {
+    return false
+  }
+}
+
+let reloadedEntry: SavedFilters | undefined =
+  typeof window !== 'undefined' && isBackForwardDocumentLoad() ? readSessionEntry() : undefined
+
+const getSavedEntry = (key: string | undefined): SavedFilters | undefined => {
+  const saved = key ? filtersByEntry.get(key) : undefined
+  if (saved) return saved
+  if (!key || !reloadedEntry) return undefined
+
+  filtersByEntry.set(key, reloadedEntry)
+  const restoredEntry = reloadedEntry
+  reloadedEntry = undefined
+  return restoredEntry
+}
+
 export function hasSavedSearchScroll(): boolean {
   if (typeof window === 'undefined') return false
 
@@ -26,12 +110,10 @@ export function hasSavedSearchScroll(): boolean {
     if (Router.pathname !== '/search') return false
 
     const key = getHistoryKey()
-    if (!key) return false
-
     const rawQuery = Router.query.query ?? Router.query.search
     const currentQuery = Array.isArray(rawQuery) ? rawQuery.join(' ') : String(rawQuery ?? '')
 
-    const saved = filtersByEntry.get(key)
+    const saved = getSavedEntry(key)
     return !!saved && saved.query === currentQuery && (saved.scrollY ?? 0) > 0
   } catch {
     return false
@@ -42,7 +124,7 @@ export function getSavedSearchView(
   query: string
 ): { sortIndex?: string; page?: number } | undefined {
   const key = getHistoryKey()
-  const entry = key ? filtersByEntry.get(key) : undefined
+  const entry = getSavedEntry(key)
   if (!entry || entry.query !== query) return undefined
   return { sortIndex: entry.sortIndex, page: entry.page }
 }
@@ -51,7 +133,7 @@ export default function useSearchFiltersHistory(query: string) {
   const key = getHistoryKey()
 
   const getInitialState = () => {
-    const saved = key ? filtersByEntry.get(key) : undefined
+    const saved = getSavedEntry(key)
     return { key, query, filters: saved?.query === query ? saved.filters : {} }
   }
 
@@ -62,7 +144,7 @@ export default function useSearchFiltersHistory(query: string) {
 
   useEffect(() => {
     if (key && state.key === key && state.query === query) {
-      const existing = filtersByEntry.get(key)
+      const existing = getSavedEntry(key)
       filtersByEntry.set(key, {
         ...(existing?.query === query ? existing : {}),
         query,
@@ -95,7 +177,7 @@ export function useSearchScrollRestoration({
   const key = getHistoryKey()
 
   const [saved] = useState(() => {
-    const entry = key ? filtersByEntry.get(key) : undefined
+    const entry = getSavedEntry(key)
     return entry?.query === query ? entry : undefined
   })
 
@@ -105,22 +187,27 @@ export function useSearchScrollRestoration({
   })
 
   useEffect(() => {
-    if (!key) return
-
     const saveScrollPosition = () => {
+      const entryKey = getHistoryKey() ?? key
       const current = latest.current
-      const existing = filtersByEntry.get(key)
-      filtersByEntry.set(key, {
+      const existing = getSavedEntry(entryKey)
+      const entry: SavedFilters = {
         query: current.query,
         filters: existing?.query === current.query ? existing.filters : {},
-        scrollY: window.scrollY,
+        scrollY: getCurrentScrollY(),
         sortIndex: current.sortIndex,
         page: current.page,
-      })
+      }
+      if (entryKey) filtersByEntry.set(entryKey, entry)
+      writeSessionEntry(entry)
     }
 
     Router.events.on('routeChangeStart', saveScrollPosition)
-    return () => Router.events.off('routeChangeStart', saveScrollPosition)
+    window.addEventListener('pagehide', saveScrollPosition)
+    return () => {
+      Router.events.off('routeChangeStart', saveScrollPosition)
+      window.removeEventListener('pagehide', saveScrollPosition)
+    }
   }, [key])
 
   const hasRestored = useRef(false)
@@ -133,17 +220,14 @@ export function useSearchScrollRestoration({
       return
     }
 
-    let tries = 0
     let frame = 0
-
+    const startedAt = performance.now()
     const tryRestore = () => {
-      const maxScroll = document.documentElement.scrollHeight - window.innerHeight
-      if (maxScroll >= scrollY || tries >= 60) {
-        window.scrollTo({ top: scrollY, behavior: 'auto' })
+      if (getMaxScrollY() >= scrollY || performance.now() - startedAt > 3000) {
+        restoreScrollY(scrollY)
         hasRestored.current = true
         return
       }
-      tries += 1
       frame = window.requestAnimationFrame(tryRestore)
     }
 
