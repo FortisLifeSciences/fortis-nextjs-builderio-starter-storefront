@@ -30,7 +30,7 @@ import { FullWidthDivider } from '@/components/common'
 import KiboBreadcrumbs from '@/components/core/Breadcrumbs/KiboBreadcrumbs'
 import ResourceSearchSliders from '@/components/layout/Algolia/ResourceSearchSliders'
 import { PLPStyles } from '@/components/page-templates/ProductListingTemplate/ProductListingTemplate.styles'
-import { ProductHitGridView } from '@/components/product'
+import { ProductHitGridView, ProductViewSwitch, useProductView } from '@/components/product'
 import AlgoliaPagination from '@/components/product/AlgoliaFacets/AlgoliaPagination'
 import ManualFacetBlock from '@/components/product/AlgoliaFacets/ManualFacetBlock'
 import ManualFilterControls from '@/components/product/AlgoliaFacets/ManualFilterControls'
@@ -130,6 +130,7 @@ const SearchPage: NextPage<SearchPageType> = (props) => {
   const [sortIndex, setSortIndex] = useState(savedView?.sortIndex ?? sortFromQuery)
   const theme = useTheme()
   const isMobile = useMediaQuery(theme.breakpoints.down('md'))
+  const [productView] = useProductView()
   const [pagination, setPagination] = useState({
     productsPage: savedView?.page ?? 0,
   })
@@ -563,6 +564,7 @@ const SearchPage: NextPage<SearchPageType> = (props) => {
                         <Box
                           sx={{
                             display: 'flex',
+                            flexWrap: { xs: 'wrap', md: 'nowrap' },
                             alignItems: 'center',
                             justifyContent: 'space-between',
                             gap: 1,
@@ -590,9 +592,15 @@ const SearchPage: NextPage<SearchPageType> = (props) => {
                             </IconButton>
                           </Box>
                           <ManualSortDropdown sortIndex={sortIndex} onChangeSort={setSortIndex} />
+                          <ProductViewSwitch />
                         </Box>
                       </Box>
-                      <Box className="product-grid-view" sx={{ marginTop: '18px' }}>
+                      <Box
+                        className={`product-grid-view${
+                          productView === 'list' ? ' is-list-view' : ''
+                        }`}
+                        sx={{ marginTop: '18px' }}
+                      >
                         <div className="productviewstructure">
                           {result.hits.slice(0, 16).map((hit: any, i: number) => (
                             <div

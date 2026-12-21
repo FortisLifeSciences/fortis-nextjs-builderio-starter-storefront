@@ -11,6 +11,10 @@ export { default as ProductQuickViewDialog } from './ProductQuickViewModal/Produ
 export { default as ProductCardListView } from './ProductCardListView/ProductCardListView'
 export { default as ProductRecentDocuments } from './ProductRecentDocuments/ProductRecentDocuments'
 export { default as ProductHitListView } from './ProductHit/ProductHitListView'
-export { default as ProductHitGridView } from './ProductHit/ProductHitGridView'
+export {
+  default as ProductHitGridView,
+  ProductViewSwitch,
+  useProductView,
+} from './ProductHit/ProductHitGridView'
 export { default as ResourceHitListView } from './ProductHit/ResourceHitListView'
 export { default as ResourceHitGridView } from './ProductHit/ResourceHitGridView'
