@@ -116,11 +116,10 @@ export const getProductCardState = (
   const variantCount = toNumber(record['VARIANT COUNT'])
   const multiSize = !sliced && variantCount !== null && variantCount > 1
 
-  const customCtaHref = `${record['CUSTOM CTA TARGET'] ?? ''}${sku}`
   const customCtaLabel = (record['CUSTOM CTA LABEL'] ?? '').trim()
   const customCtaButton: ProductCardButton =
     customCtaLabel && record['CUSTOM CTA TARGET']
-      ? { kind: 'customCta', label: customCtaLabel, href: customCtaHref }
+      ? { kind: 'customCta', label: customCtaLabel, href: context.productHref }
       : { kind: 'pdpLink', href: context.productHref }
 
   const stockBehaviour = (record['STOCK BEHAVIOUR'] ?? '').trim().toLowerCase()
