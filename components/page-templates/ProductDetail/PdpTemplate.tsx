@@ -523,9 +523,7 @@ const PdpTemplate = (props: PdpTemplateProps) => {
           <span className={styles.formatsIcon}>
             <CheckIcon />
           </span>
-          <span className={styles.formatsTitle}>
-            {useConjugateLabels ? 'Available Conjugates' : 'Other Formats'}
-          </span>
+          <span className={styles.formatsTitle}>Also available</span>
           <span
             className={`${styles.formatsChevron} ${formatsOpen ? styles.formatsChevronOpen : ''}`}
           >
