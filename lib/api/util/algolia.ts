@@ -49,7 +49,13 @@ const productIndex = {
 
 // Fallback list of searchable attributes
 export const getStaticSearchableFacets = (): string[] => {
-  return ['conjugate', 'host', 'reactivity']
+  return [
+    'conjugate',
+    'host',
+    'reactivity',
+    'applications',
+    'related_gene_info.research_areas_facet',
+  ]
 }
 
 export { productIndex, searchClient, instantSearchClient }
