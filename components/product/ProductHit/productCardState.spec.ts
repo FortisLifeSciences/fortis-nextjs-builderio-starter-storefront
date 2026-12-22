@@ -238,7 +238,7 @@ describe('getProductCardState', () => {
     expect(state?.button).toEqual({
       kind: 'customCta',
       label: 'Request Quote',
-      href: '/vhh-libraries-quote?Catalog_Number=L770-200',
+      href: productHref,
     })
     expect(state?.addToCart).toBeNull()
   })
@@ -251,7 +251,7 @@ describe('getProductCardState', () => {
     expect(state?.button).toEqual({
       kind: 'customCta',
       label: 'Buy Product',
-      href: '/catalog-molecular-reagent-quote?Catalog_Number=RQOS-MM-600',
+      href: productHref,
     })
   })
 
@@ -262,7 +262,7 @@ describe('getProductCardState', () => {
     expect(state?.button).toEqual({
       kind: 'customCta',
       label: 'Request Quote',
-      href: '/lfa-antibody-antigen-request?Catalog_Number=CGTSH-0702',
+      href: productHref,
     })
   })
 
