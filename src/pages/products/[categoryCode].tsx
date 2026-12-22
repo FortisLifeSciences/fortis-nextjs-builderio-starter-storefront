@@ -71,6 +71,31 @@ const apiKey = publicRuntimeConfig?.builderIO?.apiKey
 
 builder.init(apiKey)
 
+type CategoryCombineMapping = Record<string, string[]>
+
+const getLibraryCategoryCombineMapping = (): CategoryCombineMapping => {
+  try {
+    return JSON.parse(process.env.NEXT_PUBLIC_CATEGORY_COMBINE_MAPPING || '{}')
+  } catch (error) {
+    console.error('Invalid library category combine mapping:', error)
+    return {}
+  }
+}
+
+const getCategoryFacetFilters = (categoryCode: string): string[][] => {
+  const normalizedCategory = categoryCode.toLowerCase()
+
+  const mapping = getLibraryCategoryCombineMapping()
+  const additionalCategories = mapping[normalizedCategory] || []
+
+  const categories = [
+    normalizedCategory,
+    ...additionalCategories.map((category) => category.toLowerCase()),
+  ]
+
+  return [categories.map((category) => `category_pages:${category}`)]
+}
+
 function getMetaData(data: unknown): MetaData {
   const d = (data || {}) as Record<string, unknown>
   const title = typeof d['title'] === 'string' ? (d['title'] as string) : null
@@ -187,8 +212,9 @@ export async function getStaticProps(
   //filters: `category_pages:${categoryCode}`,
   //facets: ['*'],
   //})
+
   const result = await productIndex.search('', {
-    filters: `category_pages:${categoryCode}`,
+    facetFilters: getCategoryFacetFilters(categoryCode),
     facets: ['*'],
   })
   // INVALID CATEGORY -> 404
@@ -252,7 +278,7 @@ const MyHitsComponent = ({
   const categoryCodeVal = categoryCode
   useConfigure({
     hitsPerPage: 15,
-    filters: `category_pages:${categoryCode}`,
+    facetFilters: getCategoryFacetFilters(categoryCode),
     clickAnalytics: true,
   } as any)
 

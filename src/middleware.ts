@@ -117,6 +117,11 @@ function applySecurityHeaders(response: NextResponse) {
   return response
 }
 export async function middleware(request: NextRequest) {
+  const slashUrl = new URL(request.url)
+  if (slashUrl.pathname !== '/' && slashUrl.pathname.endsWith('/')) {
+    slashUrl.pathname = slashUrl.pathname.replace(/\/+$/, '') || '/'
+    return NextResponse.redirect(slashUrl, 308)
+  }
   const { pathname, search } = request.nextUrl
   const fullUrl = new URL(request.url)
   const match = pathname.match(/^\/cms\/files\/(.+)/)
