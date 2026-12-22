@@ -139,6 +139,7 @@
   "zip-code": "Código postal",
   "no-results-found": "No se encontraron resultados",
   "lists": "Listas",
+  "unable-to-validate-billing-address": "No pudimos verificar esta dirección de facturación. Revise la ciudad, el estado y el código postal e inténtelo de nuevo.",
   "something-went-wrong": "Algo salió mal. Inténtelo de nuevo.",
   "add-all-items-to-cart": "Agregar todos los artículos al carrito",
   "add-item-to-list": "Agregar artículo a la lista",
