@@ -305,12 +305,23 @@ export const ProductHitGridViewStyles = {
       strokeLinejoin: 'round',
     },
   },
-  // Grid view on phones: two text-only columns (no image, brand or pills). The columns, the
+  // Grid view on phones: two columns with product images (no brand or pills). The columns, the
   // divider and the outer/inner edge padding live in global.css, which knows the odd/even cell.
   gridCardRoot: {
     [PHONE]: {
-      '& .product-image, & .product-brand, & .product-brand-separator': {
+      '& .product-brand, & .product-brand-separator': {
         display: 'none',
+      },
+      // Override the shared mobile list thumbnail sizing for the two-column grid.
+      '& .product-image': {
+        order: 0,
+        flex: '0 0 auto',
+        width: '100%',
+        height: 'auto',
+        aspectRatio: '4 / 3',
+        marginLeft: 0,
+        marginBottom: '8px',
+        boxSizing: 'border-box',
       },
       '& .product-card-body': {
         flexDirection: 'column',
