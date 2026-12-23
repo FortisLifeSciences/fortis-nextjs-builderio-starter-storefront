@@ -1134,7 +1134,7 @@ section[data-autocomplete-source-id='builder-page'] {
     grid-template-columns: minmax(0, 1fr);
   }
 }
-/* Grid view on phones: two text-only columns with a divider (the list view keeps one row per card). */
+/* Grid view on phones: two columns with a divider (the list view keeps one row per card). */
 @media (max-width: 767px) {
   body .product-grid-view:not(.is-list-view) .ais-Hits-list,
   body .rightSearchContainer .product-grid-view:not(.is-list-view) .productviewstructure {
