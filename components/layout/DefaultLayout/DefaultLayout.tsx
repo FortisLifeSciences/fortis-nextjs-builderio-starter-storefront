@@ -5,13 +5,15 @@ import CssBaseline from '@mui/material/CssBaseline'
 import { ThemeProvider } from '@mui/material/styles'
 import { HydrationBoundary } from '@tanstack/react-query'
 import creditCardType from 'credit-card-type'
-import Router, { useRouter } from 'next/router'
+import { useRouter } from 'next/router'
 
 import { CartSideDrawer } from '@/components/cart'
 import { AnnouncementBar, GlobalFetchingIndicator } from '@/components/common'
 import SessionExpiredHandler from '@/components/common/SessionExpiredHandler/SessionExpiredHandler'
 import { Footer, FortisHeader } from '@/components/layout'
 import { isTransparentPagePath } from '@/components/layout/AppHeader/transparentPages'
+import { hasSavedCategoryScroll } from '@/components/product/AlgoliaFacets/useCategorySearchHistory'
+import { hasSavedSearchScroll } from '@/components/product/AlgoliaFacets/useSearchFiltersHistory'
 import {
   AuthContextProvider,
   ModalContextProvider,
@@ -51,25 +53,6 @@ const DefaultLayout = ({ pageProps, children }: { pageProps: any; children: Reac
     return () => observer.disconnect()
   }, [])
 
-  useEffect(() => {
-    const handleRouteChange = (url: any) => {
-      const isMyAccountPage = url.includes('/my-account')
-      const isCheckoutPage = url.includes('/checkout')
-      const divElement = document.querySelector<HTMLElement>('.grecaptcha-badge')
-      if (divElement) {
-        if (isMyAccountPage || isCheckoutPage) {
-          divElement.style.visibility = 'visible'
-        } else {
-          divElement.style.visibility = 'hidden'
-        }
-      }
-    }
-    Router.events.on('routeChangeComplete', handleRouteChange)
-    return () => {
-      Router.events.off('routeChangeComplete', handleRouteChange)
-    }
-  }, [])
-
   // Force scroll to top on every page path change
   // Note: body and #__next are the actual scroll containers here (not window)
   // because global.css sets height:100% + overflow-x:hidden on both.
@@ -77,6 +60,8 @@ const DefaultLayout = ({ pageProps, children }: { pageProps: any; children: Reac
     if (typeof window === 'undefined') return
     if (window.location.hash) return
     const forceTop = () => {
+      if (router.pathname === '/products/[categoryCode]' && hasSavedCategoryScroll()) return
+      if (router.pathname === '/search' && hasSavedSearchScroll()) return
       window.scrollTo(0, 0)
       if (document.documentElement) document.documentElement.scrollTop = 0
       if (document.body) document.body.scrollTop = 0
@@ -94,7 +79,7 @@ const DefaultLayout = ({ pageProps, children }: { pageProps: any; children: Reac
       setTimeout(forceTop, 1000),
     ]
     return () => timers.forEach(clearTimeout)
-  }, [router.asPath])
+  }, [router.asPath, router.pathname])
 
   return (
     <HydrationBoundary state={pageProps.dehydratedState}>

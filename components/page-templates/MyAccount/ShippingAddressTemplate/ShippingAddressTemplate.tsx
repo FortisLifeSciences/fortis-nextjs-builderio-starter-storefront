@@ -10,6 +10,7 @@ import AddressDisplayCard from './AddressDisplayCard'
 import AddressEditForm from './AddressEditForm'
 import AddressRemoveDialog from './AddressRemoveDialog'
 import { KiboPagination } from '@/components/common'
+import RecaptchaNotice from '@/components/common/RecaptchaNotice'
 import { AccountPageHeader, accountActionButton, accountType } from '@/components/my-account/common'
 import { useModalContext, useSnackbarContext } from '@/context'
 import {
@@ -307,17 +308,20 @@ const ShippingAddressTemplate = (props: ShippingAddressTemplateProps) => {
   }
 
   const renderEditForm = () => (
-    <AddressEditForm
-      customerContact={editingContact}
-      isDefault={isDefaultAddress}
-      isNew={isAdding}
-      onSave={(values, makeDefault) =>
-        reCaptchaKey
-          ? submitFormWithRecaptcha(values, makeDefault)
-          : handleSaveAddress(values, makeDefault)
-      }
-      onCancel={resetForm}
-    />
+    <>
+      <AddressEditForm
+        customerContact={editingContact}
+        isDefault={isDefaultAddress}
+        isNew={isAdding}
+        onSave={(values, makeDefault) =>
+          reCaptchaKey
+            ? submitFormWithRecaptcha(values, makeDefault)
+            : handleSaveAddress(values, makeDefault)
+        }
+        onCancel={resetForm}
+      />
+      {reCaptchaKey && <RecaptchaNotice />}
+    </>
   )
 
   return (

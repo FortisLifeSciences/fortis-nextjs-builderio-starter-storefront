@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import { BuilderComponent, builder } from '@builder.io/react'
 import { setPixelProperties } from '@builder.io/utils'
@@ -36,7 +36,10 @@ import ManualFacetBlock from '@/components/product/AlgoliaFacets/ManualFacetBloc
 import ManualFilterControls from '@/components/product/AlgoliaFacets/ManualFilterControls'
 import ManualSortDropdown from '@/components/product/AlgoliaFacets/SearchSortDropdown'
 import SelectedFiltersChips from '@/components/product/AlgoliaFacets/SelectedFiltersChips'
-import useSearchFiltersHistory from '@/components/product/AlgoliaFacets/useSearchFiltersHistory'
+import useSearchFiltersHistory, {
+  getSavedSearchView,
+  useSearchScrollRestoration,
+} from '@/components/product/AlgoliaFacets/useSearchFiltersHistory'
 import { useGetSearchedProducts } from '@/hooks'
 import { productSearch } from '@/lib/api/operations'
 import { hasAnalyticsConsent } from '@/lib/consent/consent'
@@ -119,16 +122,23 @@ const SearchPage: NextPage<SearchPageType> = (props) => {
   const { t } = useTranslation('common')
   const router = useRouter()
   const sortFromQuery = typeof router.query.sort === 'string' ? router.query.sort : 'products'
-  const [sortIndex, setSortIndex] = useState(sortFromQuery)
+  const [savedView] = useState(() =>
+    getSavedSearchView(
+      Array.isArray(router.query.query) ? router.query.query.join(' ') : router.query.query || ''
+    )
+  )
+  const [sortIndex, setSortIndex] = useState(savedView?.sortIndex ?? sortFromQuery)
   const theme = useTheme()
   const isMobile = useMediaQuery(theme.breakpoints.down('md'))
   const [productView] = useProductView()
   const [pagination, setPagination] = useState({
-    productsPage: 0,
+    productsPage: savedView?.page ?? 0,
   })
 
-  // 👇 Sync sortIndex with router.query.sort on every change
+  const previousSortQuery = useRef(router.query.sort)
   useEffect(() => {
+    if (previousSortQuery.current === router.query.sort) return
+    previousSortQuery.current = router.query.sort
     const currentSort = typeof router.query.sort === 'string' ? router.query.sort : 'products'
     setSortIndex(currentSort)
   }, [router.query.sort])
@@ -173,6 +183,17 @@ const SearchPage: NextPage<SearchPageType> = (props) => {
   const [availableFacets, setAvailableFacets] = useState<Record<string, Record<string, number>>>({})
   const [isFilterOpen, setIsFilterOpen] = useState(false)
   const [loading, setLoading] = useState(true)
+
+  const hasProductHits = (manualSearchResults ?? []).some(
+    (result) => result.index !== 'builder-page' && (result.hits?.length ?? 0) > 0
+  )
+
+  useSearchScrollRestoration({
+    query: Array.isArray(searchQuery) ? searchQuery.join(' ') : searchQuery,
+    sortIndex,
+    page: pagination.productsPage,
+    ready: !loading && hasProductHits,
+  })
 
   useEffect(() => {
     setLoading(true)
@@ -359,7 +380,7 @@ const SearchPage: NextPage<SearchPageType> = (props) => {
       <KiboBreadcrumbs breadcrumbs={breadcrumbs} />
 
       {/* Manual Search Results Display */}
-      {loading === true ? (
+      {loading && manualSearchResults === null ? (
         <Box
           sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: 200 }}
         >

@@ -36,6 +36,8 @@ const OrderStatusTemplate = () => {
   const order = items && (items[0] as CrOrder)
   const breadCrumbsList = [
     { text: t('home'), link: '/' },
+    { text: t('my-account'), link: '/my-account' },
+    { text: t('order-history'), link: '/my-account/order-history' },
     { text: t('order-status'), link: '/order-status' },
   ]
   const handleOrderStatusSubmit = (data: OrderStatusFormDataProps) => {
