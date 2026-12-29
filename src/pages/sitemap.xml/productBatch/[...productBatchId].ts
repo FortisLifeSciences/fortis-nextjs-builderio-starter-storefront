@@ -23,7 +23,7 @@ async function fetchCursorsData(cursorMark: string): Promise<ProductSearchResult
   try {
     const authToken = await apiAuthClient.getAccessToken()
     const baseUrl = process.env.KIBO_API_HOST
-    const url = `https://${baseUrl}/commerce/catalog/storefront/productsearch/search?collapse=true&pageSize=200&enableSearchTuningRules=true&cursorMark=${cursorMark}&includeAllImages=false&spellcorrectOverride=Default&useSubscriptionPricing=false`
+    const url = `https://${baseUrl}/api/commerce/catalog/storefront/productsearch/search?collapse=true&pageSize=200&enableSearchTuningRules=true&cursorMark=${cursorMark}&includeAllImages=false&spellcorrectOverride=Default&useSubscriptionPricing=false`
     const response = await fetch(url, {
       method: 'GET',
       signal: controller.signal,
