@@ -250,7 +250,6 @@ const MyHitsComponent = ({
       refinements.map(({ value }) => value),
     ])
   )
-  const previousRefinementSignature = useRef(refinementSignature)
 
   const { publicRuntimeConfig } = getConfig()
   const algoliaFacets = facets
@@ -300,23 +299,6 @@ const MyHitsComponent = ({
       block: 'start',
     })
   }, [isFilterOpen])
-
-  useEffect(() => {
-    if (isRestoringSavedScroll.current) {
-      previousRefinementSignature.current = refinementSignature
-      return
-    }
-
-    if (previousRefinementSignature.current === refinementSignature) return
-
-    previousRefinementSignature.current = refinementSignature
-    if (isMobile) return
-
-    document.getElementById('product-listing-section')?.scrollIntoView({
-      behavior: 'smooth',
-      block: 'start',
-    })
-  }, [isMobile, refinementSignature])
 
   const onFilterByClose = () => {
     shouldScrollToResults.current = true
