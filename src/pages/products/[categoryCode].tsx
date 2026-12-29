@@ -217,10 +217,12 @@ export async function getStaticProps(
 }
 
 const MyHitsComponent = ({
+  analyticsConsent,
   categoryCode,
   facets,
   searchableAttributes,
 }: {
+  analyticsConsent: boolean
   categoryCode: string
   facets: any
   searchableAttributes: any
@@ -248,7 +250,7 @@ const MyHitsComponent = ({
   useConfigure({
     hitsPerPage: 15,
     filters: `category_pages:${categoryCode}`,
-    clickAnalytics: true,
+    clickAnalytics: analyticsConsent,
   } as any)
 
   const toggleFacet = (attribute: string) => {
@@ -581,6 +583,7 @@ const CategoryPage: NextPage<CategoryPageType> = (props) => {
         }
       >
         <MyHitsComponent
+          analyticsConsent={analyticsConsent}
           categoryCode={categoryCode}
           facets={facets}
           searchableAttributes={searchableAttributes}
