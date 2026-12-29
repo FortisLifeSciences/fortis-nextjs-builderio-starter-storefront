@@ -8,10 +8,10 @@ import {
 } from '@/hooks'
 import { BillingAddress, CardType } from '@/lib/types'
 
-export const useCardContactActions = (userId: number) => {
-  const { data: cards } = useGetCards(userId)
-  const { data: contacts } = useGetCustomerAddresses(userId)
+export const useCardContactActions = (accountId: number, customerUserId?: string) => {
+  const { data: cards } = useGetCards(accountId)
 
+  const { data: contacts } = useGetCustomerAddresses(accountId, customerUserId)
   const { createCustomerCard } = useCreateCustomerCard()
   const { updateCustomerCard } = useUpdateCustomerCard()
   const { createCustomerAddress } = useCreateCustomerAddress()
@@ -30,13 +30,15 @@ export const useCardContactActions = (userId: number) => {
     } else {
       response = await createCustomerAddress.mutateAsync(address)
     }
-
+    const contactId = response?.id ?? address.contactId
+    if (!contactId) {
+      throw new Error('Billing contact save did not return a contact ID')
+    }
     const params = {
       accountId: card.accountId,
       cardId: card.cardId,
-      cardInput: card.cardInput,
+      cardInput: { ...card.cardInput, contactId },
     }
-    params.cardInput.contactId = response.id
 
     // Add update card
     if (card.cardId) {

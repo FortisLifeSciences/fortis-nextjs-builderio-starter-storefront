@@ -93,7 +93,7 @@ module.exports = {
       reCaptchaSecret: process.env.RECAPTCHA_SECRET,
       reCaptchaThreshold: process.env.RECAPTCHA_THRESHOLD,
     },
-    allowInvalidAddresses: true,
+    allowInvalidAddresses: false,
     customerAddressesPageSize: 50,
     shippingAddressPageSize: 5,
     billingAddressPageSize: 5,
@@ -429,7 +429,7 @@ module.exports = {
     },
     ratingAttrFQN: `tenant~rating`,
     userCookieKey: process.env.KIBO_USER_COOKIE_KEY || 'kibo_at',
-    maxCookieAge: 5 * 24 * 60 * 60 * 1000, //5 days
+    maxCookieAge: 5 * 24 * 60 * 60, //5 days
     fulfillmentOptions: [
       {
         value: 'DirectShip',
@@ -525,6 +525,9 @@ module.exports = {
         PDPCustomAndBulkDisplaySection: 'pdp-custom-and-bulk-display-section',
         emptyProductSearchResults: 'empty-product-search-results',
         announcementBar: 'announcement-bar',
+        distributorModel: 'distributor',
+        distributorsHeroSection: 'distributors-hero',
+        distributorsBecomeSection: 'distributors-become',
       },
     },
     inventorySettings: {
@@ -578,6 +581,7 @@ module.exports = {
   staticPageGenerationTimeout: 1000,
   experimental: {
     workerThreads: false,
+    skipTrailingSlashRedirect: true,
   },
   async rewrites() {
     //custom routes
@@ -597,9 +601,31 @@ module.exports = {
     const staticRedirects = cachedStaticRedirects.map((redirect) => ({
       source: redirect.source,
       destination: redirect.destination,
-      permanent: redirect.permanent,
+      ...(redirect.statusCode
+        ? { statusCode: redirect.statusCode }
+        : { permanent: redirect.permanent }),
     }))
 
     return staticRedirects
+  },
+  async headers() {
+    const robotsIndex = process.env.ROBOTS_INDEX
+    if (robotsIndex !== 'true' && robotsIndex !== 'false') {
+      throw new Error('Invalid ROBOTS_INDEX configuration. Set it explicitly to true or false.')
+    }
+    if (robotsIndex === 'true') {
+      return []
+    }
+    return [
+      {
+        source: '/:path*',
+        headers: [
+          {
+            key: 'X-Robots-Tag',
+            value: 'noindex, nofollow',
+          },
+        ],
+      },
+    ]
   },
 }

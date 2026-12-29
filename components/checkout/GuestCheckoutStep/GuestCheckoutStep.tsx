@@ -1,5 +1,5 @@
 /* eslint-disable react-hooks/exhaustive-deps */
-import React, { useState } from 'react'
+import React, { useMemo, useRef, useState } from 'react'
 
 import CreditCardIcon from '@mui/icons-material/CreditCard'
 import RequestQuoteOutlinedIcon from '@mui/icons-material/RequestQuoteOutlined'
@@ -14,6 +14,7 @@ import {
   Typography,
 } from '@mui/material'
 import getConfig from 'next/config'
+import { useRouter } from 'next/router'
 import { useTranslation } from 'next-i18next'
 
 import {
@@ -21,6 +22,7 @@ import {
   ContactShippingForm,
   ContactShippingSummary,
   PaymentOptionCard,
+  scrollToFirstFieldError,
 } from '@/components/checkout'
 import {
   checkoutColors,
@@ -28,15 +30,29 @@ import {
   checkoutPrimaryButtonSx,
 } from '@/components/checkout/checkoutStyles'
 import { AddressForm, KiboTextBox } from '@/components/common'
-import { LoginDialog } from '@/components/layout'
+import RecaptchaNotice from '@/components/common/RecaptchaNotice'
+import { ExistingUserDialog, LoginDialog } from '@/components/layout'
 import { useModalContext } from '@/context'
-import { useUpdateOrder } from '@/hooks'
-import { CurrencyCode, PaymentType, PaymentWorkflow } from '@/lib/constants'
+import {
+  useB2BAccountRequest,
+  useInitiateOrder,
+  useUpdateOrder,
+  useValidateCustomerAddress,
+} from '@/hooks'
+import { CountryCode, CurrencyCode, PaymentType, PaymentWorkflow } from '@/lib/constants'
 import { orderGetters } from '@/lib/getters'
+import { makeGraphQLClient } from '@/lib/gql/client'
+import { getCartQuery } from '@/lib/gql/queries'
 import { buildCardPaymentActionForCheckoutParams, tokenizeCreditCardPayment } from '@/lib/helpers'
+import { matchesValidatedAddress } from '@/lib/helpers/matchesValidatedAddress'
+import {
+  CARDHOLDER_NAME_MAX_LENGTH,
+  isCardholderNameValid,
+} from '@/lib/helpers/validations/validations'
 import type { CardForm, CardTypeForCheckout, TokenizedCard } from '@/lib/types'
 
-import type { CrContact, CrOrder, Maybe, PaymentActionInput } from '@/lib/gql/types'
+import type { AccountAtCheckoutResult } from '@/hooks'
+import type { CrContact, CrOrder, CuAddress, Maybe, PaymentActionInput } from '@/lib/gql/types'
 
 interface GuestCheckoutStepProps {
   checkout: CrOrder
@@ -54,16 +70,21 @@ const GuestCheckoutStep = (props: GuestCheckoutStepProps) => {
   const { publicRuntimeConfig } = getConfig()
   const pciHost = publicRuntimeConfig?.pciHost
   const apiHost = publicRuntimeConfig?.apiHost as string
+  const allowInvalidAddresses = publicRuntimeConfig?.allowInvalidAddresses
   const { showModal, closeModal } = useModalContext()
   const { updateOrder } = useUpdateOrder()
-
+  const { validateCustomerAddress } = useValidateCustomerAddress()
+  const { createAccountAtCheckout, hasExistingAccountAtCheckout } = useB2BAccountRequest()
+  const { initiateOrder } = useInitiateOrder()
+  const router = useRouter()
+  const accountResultRef = useRef<AccountAtCheckoutResult>()
   // Payment is the last step of guest checkout (no separate Review step) - it places
   // the order itself, so its state lives here rather than behind the shared step context.
   const [phase, setPhase] = useState<'shipping' | 'payment'>('shipping')
-
   const [cardFormData, setCardFormData] = useState<CardForm>({})
   const [isCardFormValid, setIsCardFormValid] = useState(false)
   const [cardholderName, setCardholderName] = useState('')
+  const [isCardholderNameTouched, setIsCardholderNameTouched] = useState(false)
   const [billingSameAsShipping, setBillingSameAsShipping] = useState(true)
   const [billingContactForm, setBillingContactForm] = useState<CrContact | undefined>()
   const [isBillingFormValid, setIsBillingFormValid] = useState(false)
@@ -72,45 +93,167 @@ const GuestCheckoutStep = (props: GuestCheckoutStepProps) => {
   const [agreeWithTerms, setAgreeWithTerms] = useState(false)
   const [isPlacingOrder, setIsPlacingOrder] = useState(false)
   const [placeOrderError, setPlaceOrderError] = useState('')
+  const [showPlaceOrderIssues, setShowPlaceOrderIssues] = useState(false)
+  const stepRef = React.useRef<HTMLDivElement>(null)
+  const [cardValidationRequest, setCardValidationRequest] = useState(0)
   const [wantsAccount, setWantsAccount] = useState(false)
+  const [existingAccountError, setExistingAccountError] = useState('')
+
+  const isCardholderNameMissing = !cardholderName.trim()
+  const isCardholderNameInvalid = !isCardholderNameMissing && !isCardholderNameValid(cardholderName)
+  const placeOrderIssues = [
+    !agreeWithTerms && t('please-agree-to-terms'),
+    (isCardholderNameMissing || isCardholderNameInvalid || !isCardFormValid) &&
+      t('please-complete-card-details'),
+    !billingSameAsShipping && !isBillingFormValid && t('please-complete-billing-information'),
+  ].filter(Boolean) as string[]
 
   // Purchase Order is a login-required option - opening the login dialog from here (rather
   // than a plain link) lets the shopper come straight back into checkout once they're signed
   // in. `checkoutPaymentIntent` tells the post-login PO checkout to default to the PO tab.
-  const openLoginModal = () =>
+  const getSignedInCartId = async (attemptsLeft = 3): Promise<string | undefined> => {
+    try {
+      const response = await makeGraphQLClient().request({ document: getCartQuery, variables: {} })
+      return response?.currentCart?.id
+    } catch (error) {
+      if (attemptsLeft <= 1) throw error
+      await new Promise((resolve) => setTimeout(resolve, 1000))
+      return getSignedInCartId(attemptsLeft - 1)
+    }
+  }
+
+  const moveToCheckoutForSignedInUser = async () => {
+    try {
+      const cartId = await getSignedInCartId()
+      if (!cartId) return
+      const userCheckout = await initiateOrder.mutateAsync({ cartId })
+      if (userCheckout?.id && userCheckout.id !== checkout.id) {
+        router.replace(`/checkout/${userCheckout.id}`)
+      }
+    } catch (error) {
+      console.error(error)
+    }
+  }
+
+  const continueCheckoutAfterLogin = (paymentIntent?: PaymentType) => async () => {
+    if (paymentIntent) sessionStorage.setItem('checkoutPaymentIntent', paymentIntent)
+    closeModal()
+    await moveToCheckoutForSignedInUser()
+  }
+
+  const openLoginModal = (paymentIntent?: PaymentType) =>
     showModal({
       Component: LoginDialog,
-      props: {
-        onLoginSuccess: () => {
-          sessionStorage.setItem('checkoutPaymentIntent', PaymentType.PURCHASEORDER)
-          closeModal()
-        },
-      },
+      props: { onLoginSuccess: continueCheckoutAfterLogin(paymentIntent) },
     })
 
+  const openExistingAccountModal = () =>
+    showModal({
+      Component: ExistingUserDialog,
+      props: { onLoginSuccess: continueCheckoutAfterLogin() },
+    })
+
+  const continueToPayment = async () => {
+    setExistingAccountError('')
+    if (await hasExistingAccountAtCheckout(checkout.id as string)) {
+      setExistingAccountError(t('account-already-exists-for-email'))
+      openExistingAccountModal()
+      return
+    }
+    setPhase('payment')
+  }
+
   const isShippingLocked = phase !== 'shipping'
+
+  // Read-only mirror of handlePlaceOrder's gate checks, so the button can show it's not ready
+  // before the shopper clicks - clicking still runs the real checks and surfaces the specific
+  // reason via placeOrderError, so an incomplete click is never silent.
+  const canPlaceOrder = useMemo(() => {
+    if (!agreeWithTerms) return false
+    if (isCardholderNameMissing || isCardholderNameInvalid || !isCardFormValid) return false
+    if (!billingSameAsShipping && !isBillingFormValid) return false
+    return true
+  }, [
+    agreeWithTerms,
+    isCardholderNameMissing,
+    isCardholderNameInvalid,
+    isCardFormValid,
+    billingSameAsShipping,
+    isBillingFormValid,
+  ])
 
   const handlePlaceOrder = async () => {
     if (isPlacingOrder) return
 
     // The button used to be `disabled` until every condition was met, which silently ate the
-    // click and never told the shopper why - surface the specific reason instead.
-    if (!agreeWithTerms) {
-      setPlaceOrderError(t('please-agree-to-terms'))
-      return
-    }
-    if (!isCardFormValid) {
-      setPlaceOrderError(t('please-complete-card-details'))
-      return
-    }
-    if (!billingSameAsShipping && !isBillingFormValid) {
-      setPlaceOrderError(t('please-complete-billing-information'))
+    // click and never told the shopper why - surface every missing piece at once instead.
+    if (placeOrderIssues.length) {
+      setShowPlaceOrderIssues(true)
+      setCardValidationRequest((count) => count + 1)
+      scrollToFirstFieldError(stepRef.current)
+      setPlaceOrderError('')
       return
     }
 
     setIsPlacingOrder(true)
     setPlaceOrderError('')
     try {
+      const billingAddress = !billingSameAsShipping
+        ? (billingContactForm?.address as CuAddress | undefined)
+        : undefined
+      if (!allowInvalidAddresses && billingAddress?.countryCode === CountryCode.US) {
+        let candidates: Maybe<CuAddress>[] | undefined | null
+        try {
+          candidates = await validateCustomerAddress.mutateAsync({
+            addressValidationRequestInput: { address: billingAddress },
+          })
+        } catch (error) {
+          console.error('Error: validate billing address', error)
+          setPlaceOrderError(t('unable-to-validate-billing-address'))
+          return
+        }
+
+        if (
+          !candidates?.some(
+            (candidate: Maybe<CuAddress>) =>
+              candidate && matchesValidatedAddress(billingAddress, candidate)
+          )
+        ) {
+          setPlaceOrderError(t('unable-to-validate-billing-address'))
+          return
+        }
+      }
+
+      let activeCheckout = checkout
+      let accountStatus: AccountAtCheckoutResult['status'] | undefined
+      if (wantsAccount) {
+        const accountResult =
+          accountResultRef.current ?? (await createAccountAtCheckout(checkout.id as string))
+        if (accountResult.status === 'failed') {
+          throw new Error('Account creation at checkout failed')
+        }
+        if (accountResult.status === 'exists') {
+          setPlaceOrderError(t('account-already-exists-for-email'))
+          openExistingAccountModal()
+          return
+        }
+        accountResultRef.current = accountResult
+        accountStatus = accountResult.status
+        if (accountResult.checkout) {
+          activeCheckout = accountResult.checkout
+          if (accountResult.status === 'guest' && activeCheckout.id !== checkout.id) {
+            router.replace(
+              {
+                pathname: router.pathname,
+                query: { ...router.query, checkoutId: activeCheckout.id },
+              },
+              undefined,
+              { shallow: true }
+            )
+          }
+        }
+      }
+
       const billingContact = billingSameAsShipping
         ? orderGetters.getShippingContact(checkout)
         : (billingContactForm as CrContact)
@@ -139,13 +282,13 @@ const GuestCheckoutStep = (props: GuestCheckoutStepProps) => {
 
       const paymentAction = buildCardPaymentActionForCheckoutParams(
         CurrencyCode.US,
-        checkout,
+        activeCheckout,
         cardDetails,
         tokenizedData,
         billingContact,
         billingSameAsShipping
       )
-      await onAddPayment(checkout.id as string, paymentAction)
+      await onAddPayment(activeCheckout.id as string, paymentAction)
 
       const comments = [
         quoteReferenceValue ? `${t('quote-reference-number')}: ${quoteReferenceValue}` : '',
@@ -154,18 +297,17 @@ const GuestCheckoutStep = (props: GuestCheckoutStepProps) => {
         .filter(Boolean)
         .join('\n')
       if (comments) {
-        checkout.shopperNotes = checkout.shopperNotes || {}
-        checkout.shopperNotes.comments = comments
-        await updateOrder.mutateAsync(checkout)
+        activeCheckout.shopperNotes = activeCheckout.shopperNotes || {}
+        activeCheckout.shopperNotes.comments = comments
+        await updateOrder.mutateAsync(activeCheckout)
       }
 
-      // Persisted (rather than passed as component state) because placing the order navigates
-      // to a fresh page (/order-confirmation) that has to know this after the fact.
-      if (wantsAccount) {
+      if (accountStatus) {
         const shippingContact = orderGetters.getShippingContact(checkout)
         localStorage.setItem(
-          'wantsAccountCreation',
+          'accountCreationResult',
           JSON.stringify({
+            status: accountStatus === 'guest' ? 'failed' : accountStatus,
             firstName: shippingContact?.firstName || '',
             lastName: shippingContact?.lastNameOrSurname || '',
             company: shippingContact?.companyOrOrganization || '',
@@ -173,10 +315,10 @@ const GuestCheckoutStep = (props: GuestCheckoutStepProps) => {
           })
         )
       } else {
-        localStorage.removeItem('wantsAccountCreation')
+        localStorage.removeItem('accountCreationResult')
       }
 
-      await onCreateOrder(checkout)
+      await onCreateOrder(activeCheckout)
     } catch (error) {
       console.error(error)
       setPlaceOrderError(t('something-went-wrong'))
@@ -186,7 +328,7 @@ const GuestCheckoutStep = (props: GuestCheckoutStepProps) => {
   }
 
   return (
-    <Stack gap={5} data-testid="guest-checkout-step">
+    <Stack ref={stepRef} gap={5} data-testid="guest-checkout-step">
       <Stack gap={1.5}>
         <Typography sx={{ fontWeight: 600, fontSize: '18px', color: checkoutColors.subtitle }}>
           {t('options')}
@@ -203,7 +345,7 @@ const GuestCheckoutStep = (props: GuestCheckoutStepProps) => {
             title={t('purchase-order')}
             description={t('purchase-order-option-description')}
             disabled
-            onClick={openLoginModal}
+            onClick={() => openLoginModal(PaymentType.PURCHASEORDER)}
           />
         </Stack>
       </Stack>
@@ -211,11 +353,18 @@ const GuestCheckoutStep = (props: GuestCheckoutStepProps) => {
       {isShippingLocked ? (
         <ContactShippingSummary checkout={checkout} onEdit={() => setPhase('shipping')} />
       ) : (
-        <ContactShippingForm
-          checkout={checkout}
-          updateCheckoutPersonalInfo={updateCheckoutPersonalInfo}
-          onContinue={() => setPhase('payment')}
-        />
+        <>
+          <ContactShippingForm
+            checkout={checkout}
+            updateCheckoutPersonalInfo={updateCheckoutPersonalInfo}
+            onContinue={continueToPayment}
+          />
+          {existingAccountError && (
+            <Typography sx={{ color: 'error.main', fontSize: '14px' }}>
+              {existingAccountError}
+            </Typography>
+          )}
+        </>
       )}
 
       <Stack gap={2} sx={phase !== 'payment' ? { opacity: 0.5, pointerEvents: 'none' } : undefined}>
@@ -239,12 +388,29 @@ const GuestCheckoutStep = (props: GuestCheckoutStepProps) => {
               <KiboTextBox
                 value={cardholderName}
                 label={t('cardholder-name')}
-                onChange={(_name, value) => setCardholderName(value)}
+                required
+                error={
+                  (showPlaceOrderIssues || isCardholderNameTouched) &&
+                  (isCardholderNameMissing || isCardholderNameInvalid)
+                }
+                helperText={
+                  (showPlaceOrderIssues || isCardholderNameTouched) && isCardholderNameMissing
+                    ? t('cardholder-name-required')
+                    : (showPlaceOrderIssues || isCardholderNameTouched) && isCardholderNameInvalid
+                    ? t('cardholder-name-invalid')
+                    : ''
+                }
+                inputProps={{ maxLength: CARDHOLDER_NAME_MAX_LENGTH }}
+                onChange={(_name, value) =>
+                  setCardholderName(value.slice(0, CARDHOLDER_NAME_MAX_LENGTH))
+                }
+                onBlur={() => setIsCardholderNameTouched(true)}
               />
               <CardDetailsForm
                 validateForm={false}
                 fullWidth
                 showCardTypeIcon={false}
+                validationRequest={cardValidationRequest}
                 onSaveCardData={(cardData) => setCardFormData(cardData)}
                 onFormStatusChange={(isValid, cardData) => {
                   setIsCardFormValid(isValid)
@@ -416,8 +582,26 @@ const GuestCheckoutStep = (props: GuestCheckoutStepProps) => {
                 }
                 sx={{ ...checkoutCheckboxLabelSx }}
               />
+              {wantsAccount && (
+                <Box
+                  sx={{
+                    paddingLeft: '32px',
+                    '& .recaptcha-disclosure': {
+                      marginTop: '0px',
+                    },
+                  }}
+                >
+                  <RecaptchaNotice />
+                </Box>
+              )}
             </Stack>
 
+            {showPlaceOrderIssues &&
+              placeOrderIssues.map((issue) => (
+                <Typography key={issue} sx={{ color: 'error.main', fontSize: '14px' }}>
+                  {issue}
+                </Typography>
+              ))}
             {placeOrderError && (
               <Typography sx={{ color: 'error.main', fontSize: '14px' }}>
                 {placeOrderError}
@@ -430,7 +614,8 @@ const GuestCheckoutStep = (props: GuestCheckoutStepProps) => {
                 color="primary"
                 loading={isPlacingOrder}
                 onClick={handlePlaceOrder}
-                sx={{ ...checkoutPrimaryButtonSx }}
+                disabled={!canPlaceOrder}
+                sx={{ ...checkoutPrimaryButtonSx, opacity: canPlaceOrder ? 1 : 0.5 }}
               >
                 {t('Place Order')}
               </LoadingButton>

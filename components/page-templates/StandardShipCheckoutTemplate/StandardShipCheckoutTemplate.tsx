@@ -23,6 +23,7 @@ import {
   useGetCustomerPurchaseOrderAccount,
   useCreateCustomerCard,
   useCreateCustomerAddress,
+  useSyncOrderShippingAttributes,
 } from '@/hooks'
 import { sendAlgoliaPurchase } from '@/lib/algoliaInsights'
 import { AccountType, AddressType, PaymentType } from '@/lib/constants'
@@ -49,7 +50,7 @@ const StandardShipCheckoutTemplate = (props: StandardShipCheckoutProps) => {
   const { publicRuntimeConfig } = getConfig()
   const allowInvalidAddresses = publicRuntimeConfig.allowInvalidAddresses
 
-  const { data: order } = useGetCurrentOrder({
+  const { data: order, isFetching: isOrderFetching } = useGetCurrentOrder({
     checkoutId: checkoutId as string,
     isMultiship: isMultiShipEnabled,
     initialCheckout,
@@ -77,11 +78,12 @@ const StandardShipCheckoutTemplate = (props: StandardShipCheckoutProps) => {
         checkoutId: checkoutId as string,
         couponCode,
       })
-      if (response?.invalidCoupons?.length) {
+      const invalidCoupon = response?.invalidCoupons?.find(
+        (coupon: any) => coupon?.couponCode?.toLowerCase() === couponCode.toLowerCase()
+      )
+      if (invalidCoupon) {
         setPromoError(
-          `<strong>${couponCode}</strong> ${
-            response.invalidCoupons[0]?.reason || t('invalidPromoError')
-          }`
+          `<strong>${couponCode}</strong> ${invalidCoupon.reason || t('invalidPromoError')}`
         )
       }
     } catch (err) {
@@ -90,6 +92,7 @@ const StandardShipCheckoutTemplate = (props: StandardShipCheckoutProps) => {
   }
   const handleRemoveCouponCode = async (couponCode: string) => {
     try {
+      setPromoError('')
       await deleteOrderCoupon.mutateAsync({
         checkoutId: checkoutId as string,
         couponCode,
@@ -150,11 +153,13 @@ const StandardShipCheckoutTemplate = (props: StandardShipCheckoutProps) => {
   }
 
   const { createOrder } = useCreateOrder()
+  const { syncOrderShippingAttributes } = useSyncOrderShippingAttributes()
 
   const handleCreateOrder = async (order: CrOrder) => {
     let isOrderPlaced = false
     try {
       const orderPayments = orderGetters.getNewOrderPayments(order as CrOrder)
+      await syncOrderShippingAttributes(order)
       await createOrder.mutateAsync(order)
       isOrderPlaced = true
       if (user?.id && orderPayments[0]?.billingInfo?.card?.isCardInfoSaved === false) {
@@ -207,6 +212,7 @@ const StandardShipCheckoutTemplate = (props: StandardShipCheckoutProps) => {
         handleRemoveCouponCode={handleRemoveCouponCode}
         promoError={promoError}
         builderContent={builderContent}
+        isOrderLoading={isOrderFetching}
       >
         {isCheckoutVariantLoading ? (
           // isAuthenticated starts false on every load and only flips once the session
@@ -228,7 +234,7 @@ const StandardShipCheckoutTemplate = (props: StandardShipCheckoutProps) => {
             checkout={order as CrOrder}
             addressCollection={addressCollection}
             cardCollection={cardCollection}
-            customerPurchaseOrderAccount={customerPurchaseOrderAccount}
+            customerPurchaseOrderAccount={customerPurchaseOrderAccount ?? undefined}
             updateCheckoutPersonalInfo={updateCheckoutPersonalInfo}
             onVoidPayment={handleVoidPayment}
             onAddPayment={handleAddPayment}

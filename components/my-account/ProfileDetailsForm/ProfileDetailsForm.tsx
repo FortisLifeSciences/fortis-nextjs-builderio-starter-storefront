@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react'
 
 import { yupResolver } from '@hookform/resolvers/yup'
+import AddIcon from '@mui/icons-material/Add'
 import Visibility from '@mui/icons-material/Visibility'
 import VisibilityOff from '@mui/icons-material/VisibilityOff'
 import { styled, FormControl, Box, Stack, Button } from '@mui/material'
@@ -9,6 +10,7 @@ import { useForm, Controller } from 'react-hook-form'
 import * as yup from 'yup'
 
 import { PasswordValidation, KiboTextBox } from '@/components/common'
+import { accountActionButton, accountTextButton } from '@/components/my-account/common'
 import { isPasswordValid } from '@/lib/helpers/validations/validations'
 import { ProfileDetails, UpdateProfileDataParam } from '@/lib/types'
 
@@ -17,6 +19,7 @@ type PasswordFieldType = 'currentPassword' | 'newPassword' | 'confirmPassword'
 export interface ProfileDetailsFormProps extends ProfileDetails {
   isEmailForm?: boolean
   isPasswordForm?: boolean
+  isOrganizationForm?: boolean
   onSaveProfileData: <T extends UpdateProfileDataParam>(profileData: T) => void
   onCancel: () => void
 }
@@ -27,18 +30,37 @@ const StyledCardDiv = styled('div')(() => ({
 
 const useCardSchema = () => {
   const { t } = useTranslation('common')
+  const nameSchema = yup
+    .string()
+    .max(50, t('this-field-must-be-50-characters-or-fewer'))
+    .matches(/^[A-Za-zÀ-ɏ\s'-]+$/, t('this-field-must-only-contain-letters'))
+    .test('not-blank', t('this-field-is-required'), (value) => !!value?.trim())
+
   return yup.object({
-    firstName: yup.string().when(['$isEmailForm', '$isPasswordForm'], {
-      is: (isEmailForm: boolean, isPasswordForm: boolean) => !isEmailForm && !isPasswordForm,
-      then: yup.string().required(t('this-field-is-required')),
+    firstName: yup.string().when(['$isEmailForm', '$isPasswordForm', '$isOrganizationForm'], {
+      is: (isEmailForm: boolean, isPasswordForm: boolean, isOrganizationForm: boolean) =>
+        !isEmailForm && !isPasswordForm && !isOrganizationForm,
+      then: nameSchema.required(t('this-field-is-required')),
     }),
-    lastName: yup.string().when(['$isEmailForm', '$isPasswordForm'], {
-      is: (isEmailForm: boolean, isPasswordForm: boolean) => !isEmailForm && !isPasswordForm,
-      then: yup.string().required(t('this-field-is-required')),
+    lastName: yup.string().when(['$isEmailForm', '$isPasswordForm', '$isOrganizationForm'], {
+      is: (isEmailForm: boolean, isPasswordForm: boolean, isOrganizationForm: boolean) =>
+        !isEmailForm && !isPasswordForm && !isOrganizationForm,
+      then: nameSchema.required(t('this-field-is-required')),
     }),
+    companyOrOrganization: yup
+      .string()
+      .when('$isOrganizationForm', (isOrganizationForm, schema) => {
+        if (isOrganizationForm) {
+          return schema
+            .required(t('this-field-is-required'))
+            .test('not-blank', t('this-field-is-required'), (value: string) => !!value?.trim())
+        }
+      }),
     emailAddress: yup.string().when('$isEmailForm', (isEmailForm, schema) => {
       if (isEmailForm) {
-        return schema.required(t('this-field-is-required'))
+        return schema
+          .required(t('this-field-is-required'))
+          .email(t('please-enter-a-valid-email-address'))
       }
     }),
     currentPassword: yup.string().when('$isPasswordForm', (isPasswordForm, schema) => {
@@ -48,9 +70,11 @@ const useCardSchema = () => {
     }),
     newPassword: yup.string().when('$isPasswordForm', (isPasswordForm, schema) => {
       if (isPasswordForm) {
-        return schema.required(t('this-field-is-required')).test((value = '') => {
-          return isPasswordValid(value)
-        })
+        return schema
+          .required(t('this-field-is-required'))
+          .test('password-valid', t('password-does-not-meet-requirements'), (value = '') => {
+            return isPasswordValid(value)
+          })
       }
     }),
     confirmPassword: yup.string().when('$isPasswordForm', (isPasswordForm, schema) => {
@@ -68,8 +92,10 @@ const ProfileDetailsForm = (props: ProfileDetailsFormProps) => {
     firstName = '',
     lastName = '',
     emailAddress = '',
+    companyOrOrganization = '',
     isEmailForm = false,
     isPasswordForm = false,
+    isOrganizationForm = false,
     onSaveProfileData,
     onCancel,
   } = props
@@ -93,7 +119,7 @@ const ProfileDetailsForm = (props: ProfileDetailsFormProps) => {
     criteriaMode: 'firstError',
     resolver: yupResolver(cardSchema),
     shouldFocusError: true,
-    context: { isEmailForm, isPasswordForm },
+    context: { isEmailForm, isPasswordForm, isOrganizationForm },
   })
   const userEnteredPassword = watch('newPassword')
   const confirmationPassword = watch('confirmPassword')
@@ -101,6 +127,10 @@ const ProfileDetailsForm = (props: ProfileDetailsFormProps) => {
   const buildParam = (formData: ProfileDetails) => {
     if (formData.emailAddress) {
       return { emailAddress: formData.emailAddress }
+    }
+
+    if (formData.companyOrOrganization !== undefined && formData.firstName === undefined) {
+      return { companyOrOrganization: formData.companyOrOrganization }
     }
 
     if (formData.firstName && formData.lastName) {
@@ -220,7 +250,7 @@ const ProfileDetailsForm = (props: ProfileDetailsFormProps) => {
             </>
           )}
 
-          {!isEmailForm && !isPasswordForm && (
+          {!isEmailForm && !isPasswordForm && !isOrganizationForm && (
             <>
               <Controller
                 name="firstName"
@@ -257,18 +287,39 @@ const ProfileDetailsForm = (props: ProfileDetailsFormProps) => {
             </>
           )}
 
-          <Stack gap={2} sx={{ width: { xs: '100%', md: '50%' } }}>
-            <Button variant="contained" color="secondary" onClick={onCancel}>
-              {t('cancel')}
-            </Button>
+          {isOrganizationForm && (
+            <Controller
+              name="companyOrOrganization"
+              control={control}
+              defaultValue={companyOrOrganization}
+              render={({ field }) => (
+                <KiboTextBox
+                  value={field.value || ''}
+                  label={t('company-institution-or-organization')}
+                  required
+                  onChange={(_name, value) => field.onChange(value)}
+                  onBlur={field.onBlur}
+                  error={!!errors?.companyOrOrganization}
+                  helperText={errors?.companyOrOrganization?.message as string}
+                />
+              )}
+            />
+          )}
+
+          <Stack direction="row" alignItems="center" gap={2} sx={{ marginTop: '1rem' }}>
             <Button
               variant="contained"
               color="primary"
               disableElevation
+              startIcon={<AddIcon />}
+              sx={{ ...accountActionButton }}
               {...((!isValid || !isDirty) && { disabled: true })}
               onClick={() => handleSubmit(onValid)()}
             >
-              {t('save')}
+              {t('save-changes')}
+            </Button>
+            <Button variant="text" sx={{ ...accountTextButton }} onClick={onCancel}>
+              {t('cancel')}
             </Button>
           </Stack>
         </FormControl>

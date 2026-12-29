@@ -2,6 +2,7 @@
 
 // address
 export * from './queries/address/useGetCustomerAddresses/useGetCustomerAddresses'
+export * from './queries/address/useGetCustomerAccountContact/useGetCustomerAccountContact'
 
 // card
 export * from './queries/card/useGetCards/useGetCards'
@@ -27,6 +28,7 @@ export * from './queries/multishipCheckout/useGetDestinations/useGetDestinations
 export * from './queries/product/useGetProducts/useGetProducts'
 export * from './queries/product/useGetProductInventory/useGetProductInventory'
 export * from './queries/product/useGetProductPrice/useGetProductPrice'
+export * from './queries/product/useGetVariationPrices/useGetVariationPrices'
 
 //returns
 export * from './queries/returns/useGetReturnReasons/useGetReturnReasons'
@@ -63,6 +65,7 @@ export * from './queries/b2b/quotes/useGetQuoteById/useGetQuoteById'
 
 // Custom hooks
 export * from './custom/useDebounce/useDebounce'
+export * from './custom/useSyncOrderShippingAttributes/useSyncOrderShippingAttributes'
 export * from './custom/useUpdateRoutes/useUpdateRoutes'
 export * from './custom/usePaymentTypes/usePaymentTypes'
 export * from './custom/useProductDetailTemplate/useProductDetailTemplate'
@@ -72,8 +75,11 @@ export * from './custom/useProductCardActions/useProductCardActions'
 export * from './custom/usePriceRangeFormatter/usePriceRangeFormatter'
 export * from './custom/useCardContactActions/useCardContactActions'
 export * from './custom/useCartActions/useCartActions'
+export * from './custom/useB2BAccountRequest/useB2BAccountRequest'
 export * from './custom/useB2BQuote/useB2BQuote'
 export * from './custom/useGetB2BUsersEmailAndId/useGetB2BUsersEmailAndId'
+export * from './custom/useCustomerAttribute/useCustomerAttribute'
+export * from './custom/useAlgoliaProductSearch/useAlgoliaProductSearch'
 
 // Mutations
 

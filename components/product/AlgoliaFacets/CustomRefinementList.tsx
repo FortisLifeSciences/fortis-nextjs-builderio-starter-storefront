@@ -15,36 +15,61 @@ import {
 import { Theme, useTheme } from '@mui/material/styles'
 import { useRefinementList } from 'react-instantsearch-hooks-web'
 
+import { getFacetLabel } from '@/lib/helpers/facetMapping'
+
 interface CustomRefinementListProps {
   attribute: string
   searchableAttributes: string[]
 }
+
+const INITIAL_VISIBLE_COUNT = 6
+
 const style = {
+  facetRow: {
+    padding: '8px 0',
+  },
   formControlLabel: {
     width: '100%',
-    fontSize: (theme: Theme) => theme.typography.body2,
+    margin: 0,
     '& .MuiFormControlLabel-label': {
-      fontSize: '16px',
-      fontWeight: '300',
-      lineHeight: 'normal',
+      fontFamily: 'Poppins',
+      fontSize: '13.5px',
+      lineHeight: '22px',
+      color: '#5C5A70',
+    },
+    '&.item-selected .MuiFormControlLabel-label': {
+      fontWeight: 600,
+      color: '#1B1A24',
     },
   } as SxProps<Theme> | undefined,
-  viewMore: {
-    textTransform: 'capitalize',
-    color: 'text.primary',
-    pl: 0,
-  },
-  searchInput: {
-    marginBottom: '8px',
-    width: '100%',
-    '& input': {
-      padding: '8px',
-      fontSize: '14px',
-      height: '32px',
+  checkbox: {
+    padding: '4px 8px 4px 0',
+    color: '#C9C7D6',
+    '& .MuiSvgIcon-root': {
+      fontSize: '18px',
       borderRadius: '4px',
-      width: '100%',
-      margin: '16px 0',
-      borderBottom: 'none',
+    },
+    '&.Mui-checked': {
+      color: '#30299A',
+    },
+  } as SxProps<Theme> | undefined,
+  count: {
+    fontFamily: 'Poppins',
+    fontSize: '11.5px',
+    lineHeight: '18px',
+    color: '#8B8AA0',
+    whiteSpace: 'nowrap',
+  } as SxProps<Theme> | undefined,
+  viewMore: {
+    textTransform: 'none',
+    color: '#30299A',
+    fontFamily: 'Poppins',
+    fontWeight: 600,
+    fontSize: '12.5px',
+    pl: 0,
+    '&:hover': {
+      backgroundColor: 'transparent',
+      textDecoration: 'underline',
     },
   },
 }
@@ -56,20 +81,33 @@ function CustomRefinementList({ attribute, searchableAttributes }: CustomRefinem
   const isSearchable =
     isMobile && Array.isArray(searchableAttributes) && searchableAttributes.includes(attribute)
 
-  const { items, refine, isShowingMore, canToggleShowMore, toggleShowMore, searchForItems } =
-    useRefinementList({
-      attribute,
-      showMore: true,
-      limit: 6,
-      showMoreLimit: 100, //useRefinementList sends only 20 values by default when clicking “View More”, so I increased the limit to 100 using the showMoreLimit attribute.
-    })
+  const { items, refine, isShowingMore, canToggleShowMore, toggleShowMore } = useRefinementList({
+    attribute,
+    showMore: !isSearchable,
+    limit: isSearchable ? 100 : INITIAL_VISIBLE_COUNT,
+    showMoreLimit: 100, // useRefinementList sends only 20 values by default on "View More"
+  })
 
   const [query, setQuery] = useState('')
-  const handleSearch = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const value = e.target.value
-    setQuery(value)
-    searchForItems?.(value)
-  }
+  const [showAll, setShowAll] = useState(false)
+
+  const normalizedQuery = query.trim().toLowerCase()
+  const isSearching = isSearchable && normalizedQuery.length > 0
+
+  const filteredItems = isSearching
+    ? items.filter((item) => item.label.toLowerCase().includes(normalizedQuery))
+    : items
+
+  const visibleItems =
+    isSearchable && !isSearching && !showAll
+      ? filteredItems.slice(0, INITIAL_VISIBLE_COUNT)
+      : filteredItems
+
+  const showToggle = isSearchable
+    ? !isSearching && items.length > INITIAL_VISIBLE_COUNT
+    : canToggleShowMore
+  const isExpanded = isSearchable ? showAll : isShowingMore
+  const handleToggle = isSearchable ? () => setShowAll((prev) => !prev) : toggleShowMore
 
   return (
     <div>
@@ -77,8 +115,8 @@ function CustomRefinementList({ attribute, searchableAttributes }: CustomRefinem
       {isMobile && isSearchable && (
         <TextField
           value={query}
-          onChange={handleSearch}
-          placeholder="Begin typing..."
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder={`Search for ${getFacetLabel(attribute)}`}
           variant="standard"
           size="small"
           fullWidth
@@ -88,7 +126,7 @@ function CustomRefinementList({ attribute, searchableAttributes }: CustomRefinem
                 <ArrowForwardIos fontSize="small" sx={{ color: 'rgb(90, 72, 251)' }} />
               </InputAdornment>
             ),
-            disableUnderline: true, // remove default underline
+            disableUnderline: true,
             sx: {
               borderBottom: '1px solid',
               borderColor: 'rgb(90, 72, 251)',
@@ -120,29 +158,14 @@ function CustomRefinementList({ attribute, searchableAttributes }: CustomRefinem
       )}
 
       {/* Facet Items */}
-      {items.map((item) => (
+      {visibleItems.map((item) => (
         <Box
           key={item.label}
           display="flex"
           alignItems="center"
           justifyContent="space-between"
-          sx={{ width: '100%' }}
+          sx={{ width: '100%', ...style.facetRow }}
         >
-          {/* <Box display="flex" alignItems="center" flex="1">
-            <Checkbox
-              icon={<CheckBoxOutlineBlank />}
-              checkedIcon={<CheckBox />}
-              checked={item.isRefined}
-              onChange={() => refine(item.value)}
-              size="small"
-              inputProps={{
-                'aria-label': isMobile
-                  ? `${item.label} (${item.count})`
-                  : item.label,
-              }}
-            />
-            <Typography variant="body2" fontSize={'16px'}>{item.label}</Typography>
-          </Box> */}
           <FormControlLabel
             control={
               <Checkbox
@@ -151,6 +174,7 @@ function CustomRefinementList({ attribute, searchableAttributes }: CustomRefinem
                 checked={item.isRefined}
                 onChange={() => refine(item.value)}
                 size="small"
+                sx={style.checkbox}
                 inputProps={
                   {
                     'aria-label': `${item.label} (${item.count})`,
@@ -161,24 +185,25 @@ function CustomRefinementList({ attribute, searchableAttributes }: CustomRefinem
               />
             }
             label={item.label}
+            className={item.isRefined ? 'item-selected' : undefined}
             sx={style.formControlLabel}
           />
 
           {/* Count */}
-          <Typography variant="body2" color="text.primary" fontSize={'16px'}>
-            ({item.count})
+          <Typography component="span" sx={style.count}>
+            {item.count}
           </Typography>
         </Box>
       ))}
 
-      {canToggleShowMore && (
+      {showToggle && (
         <Button
-          onClick={toggleShowMore}
+          onClick={handleToggle}
           variant="text"
-          sx={{ ...style.viewMore, marginTop: '8px', fontSize: '16px' }}
-          startIcon={isShowingMore ? <Remove fontSize="small" /> : <Add fontSize="small" />}
+          sx={{ ...style.viewMore, marginTop: '8px' }}
+          startIcon={isExpanded ? <Remove fontSize="small" /> : <Add fontSize="small" />}
         >
-          {isShowingMore ? 'View Less' : 'View More'}
+          {isExpanded ? 'View Less' : 'View More'}
         </Button>
       )}
     </div>

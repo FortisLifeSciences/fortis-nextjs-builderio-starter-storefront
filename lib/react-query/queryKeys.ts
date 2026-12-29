@@ -7,6 +7,9 @@ export const checkoutKeys = {
   all: ['checkout'] as const,
   detail: (id: string) => [...checkoutKeys.all, id] as const,
 }
+export const checkoutSyncKeys = {
+  all: ['checkoutSync'] as const,
+}
 export const checkoutDestinationKeys = {
   all: ['checkoutDestination'] as const,
   destinationId: (id: string) => [...checkoutDestinationKeys.all, id] as const,
@@ -84,7 +87,10 @@ export const customerPurchaseOrderAccountKeys = {
 
 export const customerAccountContactsKeys = {
   all: ['customerAccountContacts'] as const,
-  addressById: (accountId: number) => [...customerAccountContactsKeys.all, accountId] as const,
+  addressById: (accountId: number, userId?: string) =>
+    [...customerAccountContactsKeys.all, accountId, userId] as const,
+  contactById: (accountId: number, contactId?: number) =>
+    [...customerAccountContactsKeys.all, accountId, 'contact', contactId] as const,
 }
 
 export const locationKeys = {
@@ -135,7 +141,9 @@ export const subscriptionKeys = {
 export const productKeys = {
   all: ['product'] as const,
   productParams: (productCode: string, useSubscriptionPricing: boolean) =>
-    [productCode, useSubscriptionPricing] as const,
+    [...productKeys.all, productCode, useSubscriptionPricing] as const,
+  variationPrices: (productCode: string, variationProductCodes: string[]) =>
+    [...productKeys.all, productCode, 'variationPrices', ...variationProductCodes] as const,
 }
 
 export const addressKeys = {

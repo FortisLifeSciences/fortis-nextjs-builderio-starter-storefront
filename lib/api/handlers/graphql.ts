@@ -1,10 +1,5 @@
-import {
-  fetcher,
-  getAdditionalHeader,
-  getOperationDetails,
-  getUserClaimsFromRequest,
-} from '../util'
-import { KIBO_HEADERS } from '@/lib/constants'
+import { fetcher, getAdditionalHeader, getOperationDetails, resolveUserClaims } from '../util'
+import { KIBO_HEADERS, SESSION_EXPIRED } from '@/lib/constants'
 import { NextApiRequestWithLogger } from '@/lib/types'
 
 import type { NextApiResponse } from 'next'
@@ -25,10 +20,14 @@ class GraphQLError extends Error {
     operationMetaData: GraphQLOperation,
     correlationId?: string | null
   ) {
-    super(responseErrors[0]?.extensions?.response?.body?.message)
+    super(
+      responseErrors[0]?.extensions?.response?.body?.message ||
+        responseErrors[0]?.message ||
+        'GraphQL request failed'
+    )
 
     this.name = 'GraphQLError' // Set the name of the error
-    this.code = responseErrors[0]?.extensions.response.status
+    this.code = responseErrors[0]?.extensions?.response?.status
     this.rawErrors = responseErrors
     this.metadata = operationMetaData
     this.correlationId = correlationId
@@ -40,6 +39,7 @@ class GraphQLError extends Error {
         ...this.metadata,
         statusCode: this.code,
       },
+      message: this.message,
       correlationId: this.correlationId,
     }
   }
@@ -59,7 +59,13 @@ export default async function graphQLHandler(req: NextApiRequestWithLogger, res:
     req.logger.info('incoming graphql request', { gql: gqlDetails })
 
     const headers = getAdditionalHeader(req)
-    const userClaims = await getUserClaimsFromRequest(req, res)
+    const { userClaims, sessionExpired } = await resolveUserClaims(req, res)
+
+    if (sessionExpired) {
+      req.logger.info('shopper session expired', { gql: gqlDetails })
+      return res.status(401).json({ message: 'Session expired', code: SESSION_EXPIRED.CODE })
+    }
+
     const response = await fetcher({ query, variables }, { userClaims, headers })
 
     const correlationId = response.headers && response.headers.get(KIBO_HEADERS.CORRELATION_ID)
@@ -77,10 +83,16 @@ export default async function graphQLHandler(req: NextApiRequestWithLogger, res:
     res.status(200).json(response)
   } catch (error: any) {
     if (error instanceof GraphQLError) {
-      req.logger.error(error.dumpErrors(), error.toJson())
+      req.logger.error('GraphQL error', error.toJson())
     } else {
-      req.logger.error(error)
+      req.logger.error('Error in GraphQL handler', { message: error?.message, code: error?.code })
     }
-    res.status(error?.code).json({ message: error?.message })
+    const statusCode = Number(error?.code)
+    const isValidHttpStatus = Number.isInteger(statusCode) && statusCode >= 400 && statusCode <= 599
+
+    res.status(isValidHttpStatus ? statusCode : 500).json({
+      message: error?.message,
+      code: error?.code,
+    })
   }
 }

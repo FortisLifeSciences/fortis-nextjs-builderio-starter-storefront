@@ -48,13 +48,20 @@ const updateShippingInfo = async (params: CheckoutShippingParams) => {
  * @returns 'response?.updateOrderBillingInfo', which contains updated shipping checkout information
  */
 
-export const useUpdateOrderShippingInfo = () => {
+export const useUpdateOrderShippingInfo = (options?: { suppressErrorSnackbar?: boolean }) => {
   const queryClient = useQueryClient()
 
   return {
     updateOrderShippingInfo: useMutation({
       mutationFn: updateShippingInfo,
-      onSuccess: () => {
+      meta: { suppressErrorSnackbar: options?.suppressErrorSnackbar },
+      onSuccess: (fulfillmentInfo, variables) => {
+        const orderId = variables.checkout?.id
+        if (orderId) {
+          queryClient.setQueryData(checkoutKeys.detail(orderId), (old: any) =>
+            old ? { ...old, fulfillmentInfo } : old
+          )
+        }
         queryClient.invalidateQueries({ queryKey: checkoutKeys.all })
       },
     }),

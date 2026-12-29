@@ -1,5 +1,5 @@
 /* eslint-disable react-hooks/exhaustive-deps */
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 
 import { yupResolver } from '@hookform/resolvers/yup'
 import LocationOnOutlinedIcon from '@mui/icons-material/LocationOnOutlined'
@@ -15,15 +15,34 @@ import * as yup from 'yup'
 
 import { ChoiceCard, ShippingMethod } from '@/components/checkout'
 import { checkoutColors } from '@/components/checkout/checkoutStyles'
-import { KiboPhoneInput, KiboSelect, KiboTextBox } from '@/components/common'
+import {
+  KiboPhoneInput,
+  KiboSelect,
+  KiboStateSelect,
+  KiboSkeleton,
+  KiboTextBox,
+} from '@/components/common'
 import { toE164PhoneNumber } from '@/components/common/KiboPhoneInput/KiboPhoneInput'
-import { useUpdateOrderShippingInfo, useGetShippingMethods } from '@/hooks'
+import {
+  useUpdateOrderShippingInfo,
+  useGetShippingMethods,
+  useValidateCustomerAddress,
+} from '@/hooks'
 import { AddressType, CountryCode, DefaultId } from '@/lib/constants'
 import { orderGetters, userGetters } from '@/lib/getters'
+import { matchesValidatedAddress } from '@/lib/helpers/matchesValidatedAddress'
+import {
+  cityNamePattern,
+  organizationNamePattern,
+  personNamePattern,
+  streetAddressPattern,
+  nameMaxLength,
+} from '@/lib/helpers/validations/validations'
 
 import type {
   CrContact,
   CrOrder,
+  CuAddress,
   CustomerContact,
   CustomerContactCollection,
   Maybe,
@@ -50,21 +69,49 @@ interface Country {
   code: string
 }
 
-interface Province {
-  name: string
-  code: string
-}
-
 const useContactShippingSchema = () => {
   const { t } = useTranslation('common')
+
+  const requiredText = (pattern: RegExp) =>
+    yup
+      .string()
+      .trim()
+      .required(t('this-field-is-required'))
+      .matches(pattern, t('enter-valid-characters'))
+
+  const lettersOnlyText = (pattern: RegExp) =>
+    yup
+      .string()
+      .trim()
+      .required(t('this-field-is-required'))
+      .test('valid-letters-only', function (value) {
+        if (!value) return true
+        const hasNumbers = /\d/.test(value)
+        const withoutDigits = value.replace(/\d/g, '').trim()
+        const hasSpecialChars = withoutDigits.length > 0 && !pattern.test(withoutDigits)
+
+        if (hasNumbers && hasSpecialChars) {
+          return this.createError({ message: t('remove-numbers-and-special-characters') })
+        }
+        if (hasNumbers) return this.createError({ message: t('remove-numbers') })
+        if (hasSpecialChars) return this.createError({ message: t('enter-valid-characters') })
+        return true
+      })
+
   return yup.object().shape({
-    firstName: yup.string().required(t('this-field-is-required')),
-    lastNameOrSurname: yup.string().required(t('this-field-is-required')),
+    firstName: lettersOnlyText(personNamePattern).max(
+      nameMaxLength,
+      t('name-max-length', { max: nameMaxLength })
+    ),
+    lastNameOrSurname: lettersOnlyText(personNamePattern).max(
+      nameMaxLength,
+      t('name-max-length', { max: nameMaxLength })
+    ),
     workEmail: yup
       .string()
       .email(t('please-enter-a-valid-email-address'))
       .required(t('this-field-is-required')),
-    companyOrOrganization: yup.string().required(t('this-field-is-required')),
+    companyOrOrganization: requiredText(organizationNamePattern),
     phoneNumbers: yup.object().shape({
       home: yup
         .string()
@@ -74,9 +121,17 @@ const useContactShippingSchema = () => {
         ),
     }),
     address: yup.object().shape({
-      address1: yup.string().required(t('this-field-is-required')),
-      address2: yup.string().nullable(true).notRequired(),
-      cityOrTown: yup.string().required(t('this-field-is-required')),
+      address1: requiredText(streetAddressPattern),
+      address2: yup
+        .string()
+        .trim()
+        .nullable(true)
+        .notRequired()
+        .matches(streetAddressPattern, {
+          message: t('enter-valid-characters'),
+          excludeEmptyString: true,
+        }),
+      cityOrTown: lettersOnlyText(cityNamePattern),
       stateOrProvince: yup.string().when('countryCode', {
         is: (value: string) => [CountryCode.US, CountryCode.CA].includes(value),
         then: yup.string().required(t('this-field-is-required')),
@@ -151,6 +206,24 @@ const getAddressDedupeKey = (contact?: Maybe<DefaultContact>) =>
     .join('|')
     .toLowerCase()
 
+const isOk = (value: string | null | undefined, pattern: RegExp) =>
+  !value?.trim() || pattern.test(value.trim())
+
+const isWithinLimit = (value: string | null | undefined) =>
+  (value?.trim().length ?? 0) <= nameMaxLength
+
+const isContactInvalid = (contact?: Maybe<DefaultContact>) =>
+  !!contact &&
+  !(
+    isOk(contact.firstName, personNamePattern) &&
+    isWithinLimit(contact.firstName) &&
+    isOk(contact.lastNameOrSurname, personNamePattern) &&
+    isWithinLimit(contact.lastNameOrSurname) &&
+    isOk(contact.companyOrOrganization, organizationNamePattern) &&
+    isOk(contact.address?.address1, streetAddressPattern) &&
+    isOk(contact.address?.address2, streetAddressPattern) &&
+    isOk(contact.address?.cityOrTown, cityNamePattern)
+  )
 // Contact & shipping collection form shared by guest checkout and the logged-in
 // checkout - identical fields/validation/mutations, only what happens on a valid
 // "Continue" differs per caller.
@@ -171,11 +244,14 @@ const ContactShippingForm = (props: ContactShippingFormProps) => {
   const [isNewAddressAdded, setIsNewAddressAdded] = useState(false)
   const [shippingMethodError, setShippingMethodError] = useState('')
   const [contactSaveError, setContactSaveError] = useState('')
+  const [addressValidationError, setAddressValidationError] = useState('')
   const [isValidatingShipping, setIsValidatingShipping] = useState(false)
   // Signature of the contact fields last successfully saved - lets a re-selected saved address
   // (valid before and after, so `isValid` never flips) still trigger a fresh save.
   const lastSavedContactSignatureRef = useRef<string | null>(null)
-  const shippingMethodSaveQueueRef = useRef<Promise<boolean>>(Promise.resolve(true))
+  const contactSaveQueueRef = useRef<Promise<void | boolean>>(Promise.resolve())
+  const shippingMethodSaveQueueRef = contactSaveQueueRef
+  const shippingMethodSectionRef = useRef<HTMLDivElement>(null)
 
   // Primary sorted first, deduped by address content.
   const savedShippingAddresses = uniqBy(
@@ -187,15 +263,38 @@ const ContactShippingForm = (props: ContactShippingFormProps) => {
 
   const orderShippingContact = checkout?.fulfillmentInfo?.fulfillmentContact
   const hasOrderShippingAddress = Boolean(orderShippingContact?.address?.address1)
-  const initialContact = hasOrderShippingAddress ? orderShippingContact : defaultContact
+  const orderAddress = orderShippingContact?.address
+  const hasCompleteOrderAddress = Boolean(
+    orderAddress?.address1?.trim() &&
+      orderAddress?.cityOrTown?.trim() &&
+      orderAddress?.postalOrZipCode?.trim() &&
+      orderAddress?.countryCode?.trim() &&
+      (![CountryCode.US, CountryCode.CA].includes(orderAddress.countryCode) ||
+        orderAddress.stateOrProvince?.trim())
+  )
+  const matchedSavedAddress = hasOrderShippingAddress
+    ? savedShippingAddresses.find(
+        (address) => getAddressDedupeKey(address) === getAddressDedupeKey(orderShippingContact)
+      )
+    : undefined
+  const initialContact = useMemo(
+    () =>
+      hasOrderShippingAddress
+        ? {
+            ...orderShippingContact,
+            phoneNumbers: {
+              home:
+                orderShippingContact?.phoneNumbers?.home || matchedSavedAddress?.phoneNumbers?.home,
+            },
+          }
+        : defaultContact,
+    [hasOrderShippingAddress, orderShippingContact, matchedSavedAddress]
+  )
+  const [invalidSavedNotice, setInvalidSavedNotice] = useState(false)
 
   const getInitialAddressId = () => {
     if (hasOrderShippingAddress) {
-      const orderAddressKey = getAddressDedupeKey(orderShippingContact)
-      const orderSavedAddress = savedShippingAddresses.find(
-        (address) => getAddressDedupeKey(address) === orderAddressKey
-      )
-      return orderSavedAddress ? String(orderSavedAddress.id) : NEW_ADDRESS_OPTION
+      return matchedSavedAddress ? String(matchedSavedAddress.id) : NEW_ADDRESS_OPTION
     }
     return savedShippingAddresses?.length
       ? String(savedShippingAddresses[0].id)
@@ -206,18 +305,25 @@ const ContactShippingForm = (props: ContactShippingFormProps) => {
   const shipItems = orderGetters.getShipItems(checkout)
   const pickupItems = orderGetters.getPickupItems(checkout)
   const checkoutShippingMethodCode = orderGetters.getShippingMethodCode(checkout)
+  const checkoutShippingMethodName = orderGetters.getShippingMethodName(checkout)
+  const [lastSavedShippingMethod, setLastSavedShippingMethod] = useState<{
+    code?: string
+    name?: string
+  }>({ code: checkoutShippingMethodCode, name: checkoutShippingMethodName })
 
   // A destination address may already be on the checkout from an earlier visit or an
   // auto-applied saved address - don't wait on `isNewAddressAdded`, a purely local flag.
-  const hasDestinationAddress = isNewAddressAdded || hasOrderShippingAddress
+  const hasDestinationAddress = isNewAddressAdded || hasCompleteOrderAddress
 
-  const { updateOrderShippingInfo } = useUpdateOrderShippingInfo()
+  const { updateOrderShippingInfo } = useUpdateOrderShippingInfo({ suppressErrorSnackbar: true })
+  const { validateCustomerAddress } = useValidateCustomerAddress()
   const { data: shippingMethods, isLoading: isLoadingShippingMethods } = useGetShippingMethods(
     checkout?.id,
     hasDestinationAddress,
     hasDestinationAddress ? DefaultId.ADDRESSID : undefined
   )
 
+  const contactShippingSchema = useContactShippingSchema()
   const {
     control,
     handleSubmit,
@@ -225,20 +331,26 @@ const ContactShippingForm = (props: ContactShippingFormProps) => {
     reset,
     setValue,
     getValues,
+    setFocus,
     formState: { errors, isValid, isDirty },
   } = useForm<ContactShippingFormData>({
-    mode: 'onChange',
+    mode: 'all',
     reValidateMode: 'onBlur',
     defaultValues: {
       workEmail: checkout?.email ?? '',
       address: { countryCode: countries?.[0]?.code },
     },
-    resolver: yupResolver(useContactShippingSchema()),
+    resolver: yupResolver(contactShippingSchema),
     shouldFocusError: true,
   })
 
   const watchedContactFields = useWatch({ control })
   const contactSignature = JSON.stringify(watchedContactFields)
+  const addressSignature = JSON.stringify(watchedContactFields?.address)
+
+  useEffect(() => {
+    setAddressValidationError('')
+  }, [addressSignature])
 
   useEffect(() => {
     // The contact already on the order (or else `defaultContact`) can arrive after this form has
@@ -260,6 +372,9 @@ const ContactShippingForm = (props: ContactShippingFormProps) => {
         postalOrZipCode: initialContact.address?.postalOrZipCode || '',
       },
     })
+    if (hasOrderShippingAddress && isContactInvalid(initialContact)) {
+      setTimeout(() => trigger(), 0)
+    }
   }, [initialContact])
 
   const applySavedAddress = (address: CustomerContact) => {
@@ -306,8 +421,15 @@ const ContactShippingForm = (props: ContactShippingFormProps) => {
   }, [savedShippingAddresses?.length])
 
   const handleSelectSavedAddress = (address: CustomerContact) => {
-    setSelectedAddressId(String(address.id))
     applySavedAddress(address)
+    if (isContactInvalid(address)) {
+      // keep the values, but open the form so the errors are visible
+      setSelectedAddressId(NEW_ADDRESS_OPTION)
+      setInvalidSavedNotice(true)
+    } else {
+      setSelectedAddressId(String(address.id))
+      setInvalidSavedNotice(false)
+    }
   }
 
   const handleSelectNewAddress = () => {
@@ -338,27 +460,28 @@ const ContactShippingForm = (props: ContactShippingFormProps) => {
         checkout,
         contact: buildContact(formData),
         email: formData.workEmail,
+        shippingMethodCode: lastSavedShippingMethod.code,
+        shippingMethodName: lastSavedShippingMethod.name,
       })
       lastSavedContactSignatureRef.current = signature
       setIsNewAddressAdded(true)
     } catch (error) {
       console.error(error)
-      // /api/graphql proxies the backend error as either `{ errors: [...] }` or `{ message }`.
-      const backendMessage =
-        (error as any)?.response?.errors?.[0]?.message ||
-        (error as any)?.response?.message ||
-        (error as any)?.message
-      setContactSaveError(
-        backendMessage
-          ? `${t('unable-to-save-shipping-address')} (${backendMessage})`
-          : t('unable-to-save-shipping-address')
-      )
+      setContactSaveError(t('unable-to-save-shipping-address'))
     }
   }
 
   useEffect(() => {
-    if (!isValid || contactSignature === lastSavedContactSignatureRef.current) return
-    handleSubmit((formData) => onValidContact(formData, contactSignature))()
+    if (contactSignature === lastSavedContactSignatureRef.current) return
+    contactSaveQueueRef.current = contactSaveQueueRef.current.then(async () => {
+      const currentValues = getValues()
+      const currentSignature = JSON.stringify(currentValues)
+      if (currentSignature === lastSavedContactSignatureRef.current) return
+      const isCurrentlyValid = await contactShippingSchema.isValid(currentValues)
+      if (!isCurrentlyValid) return
+      if (JSON.stringify(getValues()) !== currentSignature) return
+      await handleSubmit((formData) => onValidContact(formData, currentSignature))()
+    })
   }, [isValid, contactSignature])
 
   useEffect(() => {
@@ -374,39 +497,121 @@ const ContactShippingForm = (props: ContactShippingFormProps) => {
       try {
         await updateOrderShippingInfo.mutateAsync({
           checkout,
-          contact: undefined,
+          contact: buildContact(getValues()),
           email: checkout?.email as string,
           shippingMethodCode,
           shippingMethodName,
         })
+        setLastSavedShippingMethod({ code: shippingMethodCode, name: shippingMethodName })
+        setShippingMethodError('')
         return true
       } catch (error) {
         console.error(error)
+        setShippingMethodError(t('unable-to-save-shipping-method'))
         return false
       }
     })
     return shippingMethodSaveQueueRef.current
   }
 
-  const handleContinue = async () => {
-    if (isValidatingShipping) return
-    setIsValidatingShipping(true)
-    try {
-      // Force-validate on submit (mode: 'onChange' skips untouched fields otherwise). Only
-      // validate the "Add New Address" fields when that's the active mode - they stay mounted
-      // but hidden when a saved address is selected instead.
-      const isFormValid =
-        selectedAddressId === NEW_ADDRESS_OPTION
-          ? await trigger()
-          : await trigger(['firstName', 'lastNameOrSurname', 'workEmail', 'phoneNumbers.home'])
+  // A shipping method is only choosable (and thus only required) when the order actually has
+  // ship items - a pickup-only order has nothing to select and shouldn't be blocked on it.
+  const needsShippingMethod = shipItems.length > 0
+  const hasShippingMethod = !needsShippingMethod || !!checkoutShippingMethodCode
+  // `checkoutShippingMethodCode` only updates once the shipping-info save round-trips to the
+  // server - while that save is in flight (e.g. right after switching methods), it still holds
+  // the previous method's code, which would otherwise let Continue through on a stale value.
+  const isSavingShippingInfo = updateOrderShippingInfo.isPending
+  const canContinue =
+    isValid &&
+    !contactSaveError &&
+    !addressValidationError &&
+    hasShippingMethod &&
+    !isSavingShippingInfo
 
-      // A shipping method is only choosable (and thus only required) when the order actually
-      // has ship items - a pickup-only order has nothing to select and shouldn't be blocked on it.
-      const needsShippingMethod = shipItems.length > 0
-      const hasShippingMethod = !needsShippingMethod || !!checkoutShippingMethodCode
+  const handleContinue = async () => {
+    if (isValidatingShipping || isSavingShippingInfo) return
+    setIsValidatingShipping(true)
+    setAddressValidationError('')
+    try {
+      const signature = JSON.stringify(getValues())
+      const fieldsToValidate = [
+        'firstName',
+        'lastNameOrSurname',
+        'workEmail',
+        'phoneNumbers.home',
+        'companyOrOrganization',
+        'address.address1',
+        'address.address2',
+        'address.cityOrTown',
+        'address.stateOrProvince',
+        'address.postalOrZipCode',
+        'address.countryCode',
+      ] as const
+      const isFormValid = await trigger(fieldsToValidate as any)
+
       setShippingMethodError(hasShippingMethod ? '' : t('please-select-shipping-method'))
 
-      if (isFormValid && hasShippingMethod) onContinue()
+      if (!isFormValid) {
+        if (selectedAddressId !== NEW_ADDRESS_OPTION) {
+          setSelectedAddressId(NEW_ADDRESS_OPTION) // reveal the hidden fields
+          setInvalidSavedNotice(true)
+        }
+        for (const name of fieldsToValidate) {
+          // eslint-disable-next-line no-await-in-loop
+          const fieldIsValid = await trigger(name as any)
+          if (!fieldIsValid) {
+            setFocus(name as any)
+            break
+          }
+        }
+        return
+      }
+
+      if (!hasShippingMethod) {
+        shippingMethodSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+        return
+      }
+
+      await contactSaveQueueRef.current
+      if (JSON.stringify(getValues()) !== signature) {
+        setAddressValidationError(t('unable-to-save-shipping-address'))
+        return
+      }
+      const currentContact = getValues()
+      if (lastSavedContactSignatureRef.current !== signature) {
+        await onValidContact(currentContact, signature)
+        if (lastSavedContactSignatureRef.current !== signature) return
+      }
+      if (
+        !publicRuntimeConfig.allowInvalidAddresses &&
+        currentContact.address.countryCode === CountryCode.US
+      ) {
+        const candidates: Maybe<CuAddress>[] | undefined | null =
+          await validateCustomerAddress.mutateAsync({
+            addressValidationRequestInput: { address: currentContact.address },
+          })
+        if (
+          !candidates?.some(
+            (candidate) => candidate && matchesValidatedAddress(currentContact.address, candidate)
+          )
+        ) {
+          setAddressValidationError(t('unable-to-save-shipping-address'))
+          if (selectedAddressId !== NEW_ADDRESS_OPTION) {
+            setSelectedAddressId(NEW_ADDRESS_OPTION)
+          }
+          return
+        }
+      }
+
+      if (JSON.stringify(getValues()) !== signature) {
+        setAddressValidationError(t('unable-to-save-shipping-address'))
+        return
+      }
+      onContinue()
+    } catch (error) {
+      console.error(error)
+      setAddressValidationError(t('unable-to-save-shipping-address'))
     } finally {
       setIsValidatingShipping(false)
     }
@@ -442,6 +647,8 @@ const ContactShippingForm = (props: ContactShippingFormProps) => {
                   onChange={(_name: string, value: string) => field.onChange(value)}
                   onBlur={field.onBlur}
                   required
+                  autoComplete="new-first-name"
+                  inputProps={{ maxLength: nameMaxLength }}
                 />
               )}
             />
@@ -460,6 +667,8 @@ const ContactShippingForm = (props: ContactShippingFormProps) => {
                   onChange={(_name: string, value: string) => field.onChange(value)}
                   onBlur={field.onBlur}
                   required
+                  autoComplete="new-last-name"
+                  inputProps={{ maxLength: nameMaxLength }}
                 />
               )}
             />
@@ -478,6 +687,7 @@ const ContactShippingForm = (props: ContactShippingFormProps) => {
                   onChange={(_name: string, value: string) => field.onChange(value)}
                   onBlur={field.onBlur}
                   required
+                  autoComplete="new-work-email"
                 />
               )}
             />
@@ -545,6 +755,11 @@ const ContactShippingForm = (props: ContactShippingFormProps) => {
         {contactSaveError && (
           <Typography sx={{ fontSize: '13px', color: 'error.main' }}>{contactSaveError}</Typography>
         )}
+        {addressValidationError && (
+          <Typography sx={{ fontSize: '13px', color: 'error.main' }}>
+            {addressValidationError}
+          </Typography>
+        )}
 
         {selectedAddressId === NEW_ADDRESS_OPTION && (
           <Grid container spacing={2}>
@@ -562,6 +777,7 @@ const ContactShippingForm = (props: ContactShippingFormProps) => {
                     onChange={(_name: string, value: string) => field.onChange(value)}
                     onBlur={field.onBlur}
                     required
+                    autoComplete="new-company"
                   />
                 )}
               />
@@ -580,6 +796,7 @@ const ContactShippingForm = (props: ContactShippingFormProps) => {
                     onChange={(_name: string, value: string) => field.onChange(value)}
                     onBlur={field.onBlur}
                     required
+                    autoComplete="new-address1"
                   />
                 )}
               />
@@ -597,6 +814,7 @@ const ContactShippingForm = (props: ContactShippingFormProps) => {
                     helperText={errors?.address?.address2?.message}
                     onChange={(_name: string, value: string) => field.onChange(value)}
                     onBlur={field.onBlur}
+                    autoComplete="new-address2"
                   />
                 )}
               />
@@ -630,22 +848,17 @@ const ContactShippingForm = (props: ContactShippingFormProps) => {
                 name="address.stateOrProvince"
                 control={control}
                 render={({ field }) => (
-                  <KiboSelect
+                  <KiboStateSelect
                     name="state-or-province"
                     label={t('state-or-province')}
                     value={field.value}
+                    options={provinces}
                     error={!!errors?.address?.stateOrProvince}
                     helperText={errors?.address?.stateOrProvince?.message}
                     onChange={(_name: string, value: string) => field.onChange(value)}
                     onBlur={field.onBlur}
                     required
-                  >
-                    {provinces?.map((province: Province) => (
-                      <MenuItem key={province.code} value={province.code}>
-                        {province.name}
-                      </MenuItem>
-                    ))}
-                  </KiboSelect>
+                  />
                 )}
               />
             </Grid>
@@ -663,6 +876,7 @@ const ContactShippingForm = (props: ContactShippingFormProps) => {
                     onChange={(_name: string, value: string) => field.onChange(value)}
                     onBlur={field.onBlur}
                     required
+                    autoComplete="new-city"
                   />
                 )}
               />
@@ -683,6 +897,7 @@ const ContactShippingForm = (props: ContactShippingFormProps) => {
                     }}
                     onBlur={field.onBlur}
                     required
+                    autoComplete="new-postal-code"
                     inputProps={{ minLength: 5, maxLength: 10 }}
                   />
                 )}
@@ -693,14 +908,12 @@ const ContactShippingForm = (props: ContactShippingFormProps) => {
       </Stack>
 
       {shipItems.length > 0 && hasDestinationAddress && (
-        <Stack gap={1.5}>
+        <Stack gap={1.5} ref={shippingMethodSectionRef}>
           <Typography sx={{ fontWeight: 600, fontSize: '18px', color: checkoutColors.subtitle }}>
             {t('shipping-method')}
           </Typography>
           {isLoadingShippingMethods ? (
-            <Typography sx={{ fontSize: '14px', color: checkoutColors.placeholder }}>
-              {t('loading-shipping-methods')}
-            </Typography>
+            <KiboSkeleton variant="rounded" height={64} count={2} gap={1.5} />
           ) : shippingMethods?.length > 0 ? (
             <ShippingMethod
               checkout={checkout}
@@ -724,12 +937,19 @@ const ContactShippingForm = (props: ContactShippingFormProps) => {
         </Stack>
       )}
 
+      {!isValid && isDirty && (
+        <Typography sx={{ fontSize: '13px', color: 'error.main' }}>
+          {t('address-changes-not-saved')}
+        </Typography>
+      )}
+
       <Box>
         <LoadingButton
           variant="contained"
           color="primary"
-          loading={isValidatingShipping}
+          loading={isValidatingShipping || isSavingShippingInfo}
           onClick={handleContinue}
+          aria-disabled={!canContinue}
           sx={{
             borderRadius: '0px 26px',
             padding: '12px 30px',
@@ -741,6 +961,7 @@ const ContactShippingForm = (props: ContactShippingFormProps) => {
             letterSpacing: 'normal',
             textTransform: 'capitalize',
             cursor: 'pointer',
+            opacity: canContinue ? 1 : 0.5,
             '&.Mui-disabled': { cursor: 'not-allowed' },
           }}
         >

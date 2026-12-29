@@ -14,6 +14,13 @@ export const validatePassword = (password: string) => {
   }
 }
 
+export const CARDHOLDER_NAME_MAX_LENGTH = 50
+export const nameMaxLength = 25
+
+// Must contain at least one letter - rejects names made up of only digits/special characters,
+// while still allowing accented characters, spaces, hyphens and apostrophes.
+export const isCardholderNameValid = (value: string) => /[A-Za-zÀ-ɏ]/.test(value.trim())
+
 export const isPasswordValid = (password: string) => {
   const {
     isHavingAtLeastEightCharacters,
@@ -29,3 +36,17 @@ export const isPasswordValid = (password: string) => {
     isHavingAtLeastOneSpecialCharacter
   )
 }
+
+export const personNamePattern = new RegExp("^[\\p{L}\\p{M}][\\p{L}\\p{M} '’.-]*$", 'u')
+
+export const organizationNamePattern = new RegExp(
+  "^[\\p{L}\\p{M}\\p{N}][\\p{L}\\p{M}\\p{N} &'\u2019.,()/-]*$",
+  'u'
+)
+
+export const streetAddressPattern = new RegExp(
+  "^[\\p{L}\\p{M}\\p{N}#][\\p{L}\\p{M}\\p{N} #&'\u2019.,()/-]*$",
+  'u'
+)
+
+export const cityNamePattern = new RegExp("^[\\p{L}\\p{M}][\\p{L}\\p{M} '’.-]*$", 'u')

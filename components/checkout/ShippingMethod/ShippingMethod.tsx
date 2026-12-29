@@ -155,12 +155,28 @@ const ShipItemList = (shipProps: ShipItemListProps) => {
   const [isUpsAccountUpdated, setIsUpsAccountUpdated] = useState<boolean>(false)
   const [localUpsError, setLocalUpsError] = useState('')
 
+  const [localSelectedShippingMethodCode, setLocalSelectedShippingMethodCode] = useState<
+    string | undefined
+  >(selectedShippingMethodCode)
+
+  useEffect(() => {
+    if (
+      requestedShippingMethodCodeRef.current !== undefined &&
+      (selectedShippingMethodCode || '') !== requestedShippingMethodCodeRef.current
+    ) {
+      return
+    }
+    setLocalSelectedShippingMethodCode(selectedShippingMethodCode)
+  }, [selectedShippingMethodCode])
+
   const requestedShippingMethodCodeRef = useRef<string>()
   const lastOrderAttrsRef = useRef({
     b2bAccountName: '',
     fedEx: '',
     ups: '',
   })
+  const appliedPreferredShippingMethodCodeRef = useRef<string | undefined>(undefined)
+  const manualSelectionRef = useRef(false)
 
   const fedExSchema = useFedExSchema()
 
@@ -189,6 +205,33 @@ const ShipItemList = (shipProps: ShipItemListProps) => {
   const { data: customerAccount } = useGetCurrentCustomer()
   const [fedexTrigger, setFedexTrigger] = useState(0)
   const [upsTrigger, setUpsTrigger] = useState(0)
+  // `customerAccount.attributes` comes from the cached current-customer query, which can still
+  // be serving a value from before the shopper's latest Shipping Preference save (the cache
+  // invalidation on save doesn't guarantee the refetch has landed by the time this mounts).
+  // Fetch the preference directly instead, same as the FedEx/UPS account numbers below, so the
+  // very first auto-apply on a fresh checkout always sees the true current value.
+  const [freshShippingMethodPreference, setFreshShippingMethodPreference] = useState<
+    string | undefined
+  >(undefined)
+
+  useEffect(() => {
+    const fetchShippingMethodPreference = async () => {
+      if (!customerAccount?.id || !customerAccount?.userId) return
+      const payload = {
+        userId: customerAccount.userId,
+        accountId: customerAccount.id,
+        attributeFqn: 'tenant~shipping-method',
+      }
+      const entityResponse = await fetch('/api/user/getCustomerAttribute', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ payload }),
+      })
+      const attributeDetails = await entityResponse.json()
+      setFreshShippingMethodPreference(attributeDetails?.data?.values?.[0] ?? '')
+    }
+    fetchShippingMethodPreference()
+  }, [customerAccount?.id, customerAccount?.userId])
 
   useEffect(() => {
     const fetchUpsSettings = async () => {
@@ -259,22 +302,10 @@ const ShipItemList = (shipProps: ShipItemListProps) => {
       requestedShippingMethodCodeRef.current = undefined
     }
 
-    const fedExShippings = getFedExShippingMethods()
-    const upsShippings = getUPSShippingMethods()
     const fortisShippings = getFortisShippingMethods()
-
     const selectedFortisMethod = find(
       fortisShippings,
       (fortisShip) => fortisShip?.shippingMethodCode === selectedShippingMethodCode
-    )
-
-    const selectedFedExMethod = find(
-      fedExShippings,
-      (fedExShip) => fedExShip?.shippingMethodCode === selectedShippingMethodCode
-    )
-    const selectedUpsMethod = find(
-      upsShippings,
-      (upsShip) => upsShip?.shippingMethodCode === selectedShippingMethodCode
     )
 
     if (selectedFortisMethod) {
@@ -286,7 +317,22 @@ const ShipItemList = (shipProps: ShipItemListProps) => {
       setIsFedExMethodSelected(false)
       setIsUpsMethodSelected(false)
       setIsOtherShippingMethod(true)
-    } else if (
+      return
+    }
+
+    const fedExShippings = getFedExShippingMethods()
+    const upsShippings = getUPSShippingMethods()
+
+    const selectedFedExMethod = find(
+      fedExShippings,
+      (fedExShip) => fedExShip?.shippingMethodCode === selectedShippingMethodCode
+    )
+    const selectedUpsMethod = find(
+      upsShippings,
+      (upsShip) => upsShip?.shippingMethodCode === selectedShippingMethodCode
+    )
+
+    if (
       fedExShippings &&
       selectedFedExMethod &&
       fedExAccountNumber &&
@@ -315,10 +361,16 @@ const ShipItemList = (shipProps: ShipItemListProps) => {
       setIsUpsMethodSelected(true)
       setIsOtherShippingMethod(false)
     }
-  }, [selectedShippingMethodCode, fedExAccountNumber, upsAccountNumber, t])
+  }, [
+    selectedShippingMethodCode,
+    fedExAccountNumber,
+    upsAccountNumber,
+    customerAccount?.attributes,
+    t,
+  ])
 
   useEffect(() => {
-    if (customerAccount?.attributes?.length) {
+    if (customerAccount?.attributes?.length && freshShippingMethodPreference !== undefined) {
       if (fedExAccountNumberInput) {
         setFedExAccountNumber(fedExAccountNumberInput)
       }
@@ -327,16 +379,18 @@ const ShipItemList = (shipProps: ShipItemListProps) => {
         setUpsAccountNumber(upsAccountNumberInput)
       }
 
-      // Get FedEx account shipping method name
-
-      const customerShippingMethodAttr = find(customerAccount?.attributes, {
-        fullyQualifiedName: 'tenant~shipping-method',
-      })
-      const shippingMethodName = customerShippingMethodAttr?.values?.length
-        ? customerShippingMethodAttr.values[0]
-        : ''
-      const shippingMethod = find(orderShipmentMethods, (shipMethod) =>
-        shippingMethodName?.includes(shipMethod?.shippingMethodName)
+      const shippingMethodName = freshShippingMethodPreference
+      const fortisMethods = getFortisShippingMethods()
+      const shippingMethod = (
+        shippingMethodName.includes('FedEx Account')
+          ? getFedExShippingMethods()?.[0]
+          : shippingMethodName.includes('UPS Account')
+          ? getUPSShippingMethods()?.[0]
+          : shippingMethodName
+          ? find(fortisMethods, (shipMethod) =>
+              shipMethod?.shippingMethodName?.toLowerCase().includes('overnight')
+            ) || fortisMethods?.[0]
+          : undefined
       ) as CrShippingRate
       if (
         shippingMethod?.shippingMethodName &&
@@ -349,8 +403,54 @@ const ShipItemList = (shipProps: ShipItemListProps) => {
       ) {
         setUpsAccountShippingMethod(shippingMethod)
       }
+
+      const isFedExAccountMethod = shippingMethod?.shippingMethodName?.includes('FedEx Account')
+      const isUpsAccountMethod = shippingMethod?.shippingMethodName?.includes('UPS Account')
+      const isAccountMethodReady =
+        (isFedExAccountMethod && fedExAccountNumber?.length === 9) ||
+        (isUpsAccountMethod && upsAccountNumber?.length === 6)
+      const manualSelectionStorageKey = checkout?.id
+        ? `preferenceApplied:${checkout.id}`
+        : undefined
+      const hasManuallySelectedForThisOrder =
+        !!manualSelectionStorageKey && sessionStorage.getItem(manualSelectionStorageKey) === '1'
+      if (
+        selectedShippingMethodCode !== shippingMethod?.shippingMethodCode &&
+        !hasManuallySelectedForThisOrder &&
+        !manualSelectionRef.current &&
+        shippingMethod?.shippingMethodCode &&
+        `${checkout?.id ?? ''}:${shippingMethod.shippingMethodCode}` !==
+          appliedPreferredShippingMethodCodeRef.current &&
+        (isAccountMethodReady || (!isFedExAccountMethod && !isUpsAccountMethod))
+      ) {
+        const appliedPreferenceKey = `${checkout?.id ?? ''}:${shippingMethod.shippingMethodCode}`
+        appliedPreferredShippingMethodCodeRef.current = appliedPreferenceKey
+        const saveResult = handleShippingMethodSelectChange(
+          shippingMethod.shippingMethodName as string,
+          shippingMethod.shippingMethodCode as string
+        )
+        void saveResult?.then((saved) => {
+          if (
+            saved === false &&
+            appliedPreferredShippingMethodCodeRef.current === appliedPreferenceKey
+          ) {
+            appliedPreferredShippingMethodCodeRef.current = undefined
+          }
+        })
+        setIsFedExMethodSelected(!!isFedExAccountMethod)
+        setIsUpsMethodSelected(!!isUpsAccountMethod)
+        setIsOtherShippingMethod(!isFedExAccountMethod && !isUpsAccountMethod)
+      }
     }
-  }, [customerAccount?.attributes, orderShipmentMethods])
+  }, [
+    customerAccount?.attributes,
+    freshShippingMethodPreference,
+    orderShipmentMethods,
+    selectedShippingMethodCode,
+    fedExAccountNumber,
+    upsAccountNumber,
+    checkout?.id,
+  ])
 
   // Prioritize input
   useEffect(() => {
@@ -428,13 +528,18 @@ const ShipItemList = (shipProps: ShipItemListProps) => {
   const previousFedExAccountNumber = useRef('')
   const previousUpsAccountNumber = useRef('')
 
-  const saveShippingMethod = (value: string, name?: string) => {
+  const saveShippingMethod = (value: string, name?: string): Promise<void | boolean> => {
     requestedShippingMethodCodeRef.current = value
-    Promise.resolve(onShippingMethodChange && onShippingMethodChange(value, name)).then((saved) => {
-      if (saved === false && requestedShippingMethodCodeRef.current === value) {
-        requestedShippingMethodCodeRef.current = undefined
+    setLocalSelectedShippingMethodCode(value)
+    return Promise.resolve(onShippingMethodChange && onShippingMethodChange(value, name)).then(
+      (saved) => {
+        if (saved === false && requestedShippingMethodCodeRef.current === value) {
+          requestedShippingMethodCodeRef.current = undefined
+          setLocalSelectedShippingMethodCode(selectedShippingMethodCode)
+        }
+        return saved
       }
-    })
+    )
   }
   const handleShippingMethodChange = (value: string, name?: string) => {
     saveShippingMethod(value, name)
@@ -444,10 +549,13 @@ const ShipItemList = (shipProps: ShipItemListProps) => {
         block: 'start',
       })
   }
-  const handleShippingMethodSelectChange = (name: string, value: string, shouldSave = true) => {
+  const handleShippingMethodSelectChange = (
+    name: string,
+    value: string,
+    shouldSave = true
+  ): Promise<void | boolean> | undefined => {
     if (!name && !value) {
-      shouldSave && saveShippingMethod('', '')
-      return
+      return shouldSave ? saveShippingMethod('', '') : undefined
     }
 
     const shippingMethod = find(
@@ -455,10 +563,9 @@ const ShipItemList = (shipProps: ShipItemListProps) => {
       (shipMethod) => value === shipMethod?.shippingMethodCode
     ) as CrShippingRate
     if (!shippingMethod) {
-      shouldSave && saveShippingMethod('', '')
-      return
+      return shouldSave ? saveShippingMethod('', '') : undefined
     }
-    shouldSave && saveShippingMethod(value, name)
+    const saveResult = shouldSave ? saveShippingMethod(value, name) : undefined
     if (shippingMethod?.shippingMethodName?.includes('FedEx Account')) {
       setFedExAccountShippingMethod(shippingMethod)
     } else if (shippingMethod?.shippingMethodName?.includes('UPS Account')) {
@@ -477,6 +584,7 @@ const ShipItemList = (shipProps: ShipItemListProps) => {
       setIsFedexAccountMethodUpdated(false)
       setIsUpsAccountUpdated(false)
     }
+    return saveResult
   }
 
   const getFortisShippingMethods = () => {
@@ -511,10 +619,31 @@ const ShipItemList = (shipProps: ShipItemListProps) => {
   const { createOrderAttributes } = useCreateOrderAttribute()
   const { updateOrderAttributes } = useUpdateOrderAttributes()
 
-  const upsertOrderAttribute = async (orderId: string, fqn: string, value: string) => {
-    if (getOrderAttributeValue(fqn) === value) return
-    const attr = find(checkout?.attributes, (a) => a?.fullyQualifiedName === fqn)
-    if (attr) {
+  // Always read the latest checkout (not the one captured by a stale render) and run attribute
+  // writes one after another so they cannot overwrite each other.
+  const checkoutRef = useRef(checkout)
+  checkoutRef.current = checkout
+  const attributeQueueRef = useRef<Promise<unknown>>(Promise.resolve())
+
+  const upsertOrderAttribute = (orderId: string, fqn: string, value: string) => {
+    const run = attributeQueueRef.current
+      .catch(() => undefined)
+      .then(() => writeOrderAttribute(orderId, fqn, value))
+    attributeQueueRef.current = run.catch((error) => console.error(error))
+    return run
+  }
+
+  // The checkout query refetches asynchronously after each mutation, so it lags behind what was
+  // just written. Remember what we wrote so a later clear still updates (instead of skipping) an
+  // attribute that was created moments ago.
+  const writtenAttributesRef = useRef<Record<string, string>>({})
+
+  const writeOrderAttribute = async (orderId: string, fqn: string, value: string) => {
+    const attr = find(checkoutRef.current?.attributes, (a) => a?.fullyQualifiedName === fqn)
+    const known = fqn in writtenAttributesRef.current
+    const currentValue = known ? writtenAttributesRef.current[fqn] : attr?.values?.[0] || ''
+    if (currentValue === value) return
+    if (attr || known) {
       // Update if exists
       await updateOrderAttributes.mutateAsync({
         orderId,
@@ -525,6 +654,7 @@ const ShipItemList = (shipProps: ShipItemListProps) => {
           },
         ],
       })
+      writtenAttributesRef.current[fqn] = value
     } else if (value) {
       // Create if not exists and value is not empty
       await createOrderAttributes.mutateAsync({
@@ -536,6 +666,7 @@ const ShipItemList = (shipProps: ShipItemListProps) => {
           },
         ],
       })
+      writtenAttributesRef.current[fqn] = value
     }
   }
   useEffect(() => {
@@ -555,47 +686,24 @@ const ShipItemList = (shipProps: ShipItemListProps) => {
     }
 
     // Shipping method attributes
-    if (isOtherShippingMethod) {
-      if (lastOrderAttrsRef.current.fedEx !== '' || lastOrderAttrsRef.current.fedEx === '') {
-        lastOrderAttrsRef.current.fedEx = ''
-        upsertOrderAttribute(checkout.id as string, 'tenant~customerFedexAccountNumber', '')
+    // The method actually saved on the order is the source of truth, not transient UI flags
+    // (which start as "other" and flip while the saved preference loads). An empty value is only
+    // ever written when the order is on a non-account method.
+    const savedMethodName = checkout.fulfillmentInfo?.shippingMethodName || ''
+    const orderId = checkout.id as string
+    if (savedMethodName.includes('FedEx Account')) {
+      if (fedExAccountNumber?.length === 9) {
+        upsertOrderAttribute(orderId, 'tenant~customerFedexAccountNumber', fedExAccountNumber)
+        upsertOrderAttribute(orderId, 'tenant~customerUpsAccountNumber', '')
       }
-      if (lastOrderAttrsRef.current.ups !== '' || lastOrderAttrsRef.current.ups === '') {
-        lastOrderAttrsRef.current.ups = ''
-        upsertOrderAttribute(checkout.id as string, 'tenant~customerUpsAccountNumber', '')
+    } else if (savedMethodName.includes('UPS Account')) {
+      if (upsAccountNumber?.length === 6) {
+        upsertOrderAttribute(orderId, 'tenant~customerUpsAccountNumber', upsAccountNumber)
+        upsertOrderAttribute(orderId, 'tenant~customerFedexAccountNumber', '')
       }
-    } else if (isFedExMethodSelected && fedExAccountNumber && fedExAccountNumber.length === 9) {
-      if (
-        lastOrderAttrsRef.current.fedEx !== fedExAccountNumber ||
-        lastOrderAttrsRef.current.fedEx !== ''
-      ) {
-        lastOrderAttrsRef.current.fedEx = fedExAccountNumber
-        upsertOrderAttribute(
-          checkout.id as string,
-          'tenant~customerFedexAccountNumber',
-          fedExAccountNumber
-        )
-      }
-      if (lastOrderAttrsRef.current.ups !== '') {
-        lastOrderAttrsRef.current.ups = ''
-        upsertOrderAttribute(checkout.id as string, 'tenant~customerUpsAccountNumber', '')
-      }
-    } else if (isUpsMethodSelected && upsAccountNumber && upsAccountNumber.length === 6) {
-      if (
-        lastOrderAttrsRef.current.ups !== upsAccountNumber ||
-        lastOrderAttrsRef.current.ups !== ''
-      ) {
-        lastOrderAttrsRef.current.ups = upsAccountNumber
-        upsertOrderAttribute(
-          checkout.id as string,
-          'tenant~customerUpsAccountNumber',
-          upsAccountNumber
-        )
-      }
-      if (lastOrderAttrsRef.current.fedEx !== '') {
-        lastOrderAttrsRef.current.fedEx = ''
-        upsertOrderAttribute(checkout.id as string, 'tenant~customerFedexAccountNumber', '')
-      }
+    } else if (savedMethodName) {
+      upsertOrderAttribute(orderId, 'tenant~customerFedexAccountNumber', '')
+      upsertOrderAttribute(orderId, 'tenant~customerUpsAccountNumber', '')
     }
   }, [
     customerAccount?.companyOrOrganization,
@@ -613,13 +721,13 @@ const ShipItemList = (shipProps: ShipItemListProps) => {
     fedExShippingMethodName: string
   ) => {
     try {
-      // Update customer attributes for FedEx
+      // Remember the FedEx account number for next time - this must not touch
+      // `tenant~shipping-method`, the shopper's permanent Shipping Preference. Choosing a
+      // method during checkout only applies to this order.
       const updatedCustomerAccountAttributes = customerAccount?.attributes?.length
         ? customerAccount?.attributes?.map((attribute) => {
             if (attribute?.fullyQualifiedName === 'tenant~customer-fedex-account-number') {
               attribute.values = [fedExAccountNumber]
-            } else if (attribute?.fullyQualifiedName === 'tenant~shipping-method') {
-              attribute.values = [fedExShippingMethodName]
             }
             return attribute
           })
@@ -627,10 +735,6 @@ const ShipItemList = (shipProps: ShipItemListProps) => {
             {
               fullyQualifiedName: 'tenant~customer-fedex-account-number',
               values: [fedExAccountNumber],
-            },
-            {
-              fullyQualifiedName: 'tenant~shipping-method',
-              values: [fedExShippingMethodName],
             },
           ]
 
@@ -644,16 +748,6 @@ const ShipItemList = (shipProps: ShipItemListProps) => {
         updatedCustomerAccountAttributes.push({
           fullyQualifiedName: 'tenant~customer-fedex-account-number',
           values: [fedExAccountNumber],
-        })
-      }
-
-      if (
-        !find(updatedCustomerAccountAttributes, { fullyQualifiedName: 'tenant~shipping-method' }) &&
-        fedExShippingMethodName
-      ) {
-        updatedCustomerAccountAttributes.push({
-          fullyQualifiedName: 'tenant~shipping-method',
-          values: [fedExShippingMethodName],
         })
       }
 
@@ -675,13 +769,13 @@ const ShipItemList = (shipProps: ShipItemListProps) => {
     upsShippingMethodName: string
   ) => {
     try {
-      // Update customer attributes for UPS
+      // Remember the UPS account number for next time - this must not touch
+      // `tenant~shipping-method`, the shopper's permanent Shipping Preference. Choosing a
+      // method during checkout only applies to this order.
       const updatedCustomerAccountAttributes = customerAccount?.attributes?.length
         ? customerAccount?.attributes?.map((attribute) => {
             if (attribute?.fullyQualifiedName === 'tenant~customer-ups-account-number') {
               attribute.values = [upsAccountNumber]
-            } else if (attribute?.fullyQualifiedName === 'tenant~shipping-method') {
-              attribute.values = [upsShippingMethodName]
             }
             return attribute
           })
@@ -689,10 +783,6 @@ const ShipItemList = (shipProps: ShipItemListProps) => {
             {
               fullyQualifiedName: 'tenant~customer-ups-account-number',
               values: [upsAccountNumber],
-            },
-            {
-              fullyQualifiedName: 'tenant~shipping-method',
-              values: [upsShippingMethodName],
             },
           ]
 
@@ -709,16 +799,6 @@ const ShipItemList = (shipProps: ShipItemListProps) => {
         })
       }
 
-      if (
-        !find(updatedCustomerAccountAttributes, { fullyQualifiedName: 'tenant~shipping-method' }) &&
-        upsShippingMethodName
-      ) {
-        updatedCustomerAccountAttributes.push({
-          fullyQualifiedName: 'tenant~shipping-method',
-          values: [upsShippingMethodName],
-        })
-      }
-
       await updateUserData.mutateAsync({
         accountId: customerAccount.id,
         customerAccountInput: {
@@ -732,6 +812,8 @@ const ShipItemList = (shipProps: ShipItemListProps) => {
   }
 
   const selectShippingMethod = (method: 'fortis' | 'fedex' | 'ups') => {
+    manualSelectionRef.current = true
+    if (checkout?.id) sessionStorage.setItem(`preferenceApplied:${checkout.id}`, '1')
     localStorage.setItem('selectedShippingMethod', method)
 
     if (method === 'fortis') {
@@ -756,6 +838,10 @@ const ShipItemList = (shipProps: ShipItemListProps) => {
           )
         }
       } else {
+        // Selecting this option with no (or an incomplete) account number already on file
+        // wouldn't otherwise show an error until the shopper types into the field themselves -
+        // surface it immediately so Continue doing nothing isn't a silent dead end.
+        setLocalError(t('fedex-account-number-invalid'))
         handleShippingMethodSelectChange('', '')
       }
     } else if (method === 'ups') {
@@ -774,6 +860,9 @@ const ShipItemList = (shipProps: ShipItemListProps) => {
           )
         }
       } else {
+        // Same as the FedEx case above - show the error immediately on selection, not only
+        // after the shopper types into the account number field.
+        setLocalUpsError(t('ups-account-number-invalid'))
         handleShippingMethodSelectChange('', '')
       }
     }
@@ -800,17 +889,23 @@ const ShipItemList = (shipProps: ShipItemListProps) => {
                       fontWeight="600"
                       color="rgba(0, 0, 0, 0.8)"
                       sx={{ fontFamily: 'Poppins', fontSize: '15px', letterSpacing: '-0.005em' }}
-                      price={`${t('fortis-shipping')} (${item?.shippingMethodName})`}
+                      price={
+                        item?.shippingMethodName?.toLowerCase().startsWith('fortis shipping')
+                          ? item.shippingMethodName
+                          : `${t('fortis-shipping')} (${item?.shippingMethodName})`
+                      }
                     />
                   </MenuItem>
                 ),
               })) ?? []
             }
             selected={
-              isOtherShippingMethod && selectedShippingMethodCode ? selectedShippingMethodCode : ''
+              isOtherShippingMethod && localSelectedShippingMethodCode
+                ? localSelectedShippingMethodCode
+                : ''
             }
             align="center"
-            boxSx={shippingMethodCardSx}
+            boxSx={{ ...shippingMethodCardSx, '&:not(:last-of-type)': { mb: '12px' } }}
             onChange={(value) => {
               selectShippingMethod('fortis')
               handleShippingMethodChange(value)
@@ -885,8 +980,8 @@ const ShipItemList = (shipProps: ShipItemListProps) => {
                       value={field.value ?? fedExAccountNumber}
                       label={'FedEx Account Number'}
                       ref={null}
-                      error={!!localError}
-                      helperText={localError}
+                      error={fedExAccountNumber?.length !== 9 && !!localError}
+                      helperText={fedExAccountNumber?.length !== 9 ? localError : ''}
                       onChange={(_name: string, value: string) => {
                         // Allow only digits and ensure the length doesn't exceed 9 characters
                         const sanitizedValue = value.replace(/[^0-9]/g, '').slice(0, 9)
@@ -989,8 +1084,8 @@ const ShipItemList = (shipProps: ShipItemListProps) => {
                       value={field.value ?? upsAccountNumber}
                       label={'UPS Account Number'}
                       ref={null}
-                      error={!!localUpsError}
-                      helperText={localUpsError}
+                      error={upsAccountNumber?.length !== 6 && !!localUpsError}
+                      helperText={upsAccountNumber?.length !== 6 ? localUpsError : ''}
                       onChange={(_name: string, value: string) => {
                         // Allow only alphanumeric and max 6 chars
                         const sanitizedValue = value.replace(/[^a-zA-Z0-9]/g, '').slice(0, 6)
