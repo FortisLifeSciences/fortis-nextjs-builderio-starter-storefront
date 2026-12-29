@@ -22,7 +22,7 @@ async function fetchCursorsData(cursorMark: string): Promise<ProductSearchResult
   try {
     const authToken = await apiAuthClient.getAccessToken()
     const baseUrl = process.env.KIBO_API_HOST
-    const url = `https://${baseUrl}/api/commerce/catalog/storefront/productsearch/search?collapse=true&pageSize=200&enableSearchTuningRules=true&cursorMark=${cursorMark}&includeAllImages=false&spellcorrectOverride=Default&useSubscriptionPricing=false`
+    const url = `https://${baseUrl}/commerce/catalog/storefront/productsearch/search?collapse=true&pageSize=200&enableSearchTuningRules=true&cursorMark=${cursorMark}&includeAllImages=false&spellcorrectOverride=Default&useSubscriptionPricing=false`
     const response = await fetch(url, {
       method: 'GET',
       signal: controller.signal,
@@ -165,26 +165,38 @@ export const getServerSideProps: GetServerSideProps = async ({ res, query }) => 
   res.setHeader('Cache-Control', CACHE_CONTROL)
 
   const productBatch = await fetchCursorsData(cursorMark)
+
   if (productBatch) {
-    const sitemap = generateSiteMap(productBatch)
-    await setCachedSitemap(cacheKey, sitemap)
-    res.write(sitemap)
-    res.end()
-    return { props: {} }
+    try {
+      const sitemap = generateSiteMap(productBatch)
+
+      await setCachedSitemap(cacheKey, sitemap)
+
+      res.write(sitemap)
+      res.end()
+      return { props: {} }
+    } catch (error) {
+      console.error(`[Product Sitemap] Failed to generate batch for cursor ${cursorMark}:`, error)
+    }
   }
 
+  // Kibo failed or sitemap generation failed.
+  // Try to serve the last successfully cached version.
   const cached = await getCachedSitemap(cacheKey)
+
   if (cached) {
     res.write(cached)
     res.end()
     return { props: {} }
   }
 
+  // No cached version available. Ask Google to retry.
   res.statusCode = 503
   res.setHeader('Retry-After', '3600')
   res.setHeader('Content-Type', 'text/plain; charset=utf-8')
   res.setHeader('Cache-Control', 'no-store')
-  res.end()
+  res.end('Product sitemap temporarily unavailable')
+
   return { props: {} }
 }
 
