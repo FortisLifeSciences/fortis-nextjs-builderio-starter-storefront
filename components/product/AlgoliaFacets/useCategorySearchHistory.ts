@@ -8,6 +8,29 @@ type UiState = NonNullable<InstantSearchProps['initialUiState']>
 type SavedSearchState = { categoryCode: string; uiState: UiState; scrollY?: number }
 const searchStates = new Map<string, SavedSearchState>()
 
+const getScrollEls = (): HTMLElement[] =>
+  [
+    document.documentElement,
+    document.body,
+    document.getElementById('__next'),
+    document.getElementById('main-content'),
+  ].filter((el): el is HTMLElement => el !== null)
+
+export const getMaxScrollY = () =>
+  Math.max(
+    document.documentElement.scrollHeight - window.innerHeight,
+    ...getScrollEls().map((el) => el.scrollHeight - el.clientHeight)
+  )
+
+export const restoreScrollY = (y: number) => {
+  const els = getScrollEls()
+  const prev = els.map((el) => el.style.scrollBehavior)
+  els.forEach((el) => (el.style.scrollBehavior = 'auto'))
+  window.scrollTo(0, y)
+  els.forEach((el) => (el.scrollTop = y))
+  els.forEach((el, i) => (el.style.scrollBehavior = prev[i]))
+}
+
 export function hasSavedCategoryScroll(): boolean {
   if (typeof window === 'undefined') return false
   const k: unknown = window.history.state?.key
@@ -53,7 +76,7 @@ export default function useCategorySearchHistory(
       searchStates.set(key, {
         categoryCode,
         uiState: saved?.categoryCode === categoryCode ? saved.uiState : {},
-        scrollY: window.scrollY,
+        scrollY: Math.max(window.scrollY, ...getScrollEls().map((el) => el.scrollTop)),
       })
     }
 
