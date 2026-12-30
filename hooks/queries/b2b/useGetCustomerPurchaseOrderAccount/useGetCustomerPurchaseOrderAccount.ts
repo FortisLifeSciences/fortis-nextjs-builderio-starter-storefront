@@ -2,6 +2,7 @@
  * @module useGetCustomerPurchaseOrderAccount
  */
 import { useQuery } from '@tanstack/react-query'
+import { ClientError } from 'graphql-request'
 
 import { makeGraphQLClient } from '@/lib/gql/client'
 import { getCustomerPurchaseOrderQuery } from '@/lib/gql/queries'
@@ -13,22 +14,38 @@ import { CustomerPurchaseOrderAccount } from '@/lib/gql/types'
  * @hidden
  */
 export interface UseCustomerPurchaseOrderAccountResponse {
-  data?: CustomerPurchaseOrderAccount
+  data?: CustomerPurchaseOrderAccount | null
   isLoading: boolean
   isSuccess: boolean
 }
 
 const loadCustomerCustomerPurchaseOrderAccount = async (
   accountId: number
-): Promise<CustomerPurchaseOrderAccount> => {
+): Promise<CustomerPurchaseOrderAccount | null> => {
   const client = makeGraphQLClient()
 
-  const response = await client.request({
-    document: getCustomerPurchaseOrderQuery,
-    variables: { accountId },
-  })
+  try {
+    const response = await client.request<{
+      customerPurchaseOrderAccount: CustomerPurchaseOrderAccount | null
+    }>({
+      document: getCustomerPurchaseOrderQuery,
+      variables: { accountId },
+    })
 
-  return response?.customerPurchaseOrderAccount
+    return response.customerPurchaseOrderAccount
+  } catch (error) {
+    if (
+      error instanceof ClientError &&
+      error.response.message ===
+        'Cannot return null for non-nullable field CustomerPurchaseOrderAccount.id.'
+    ) {
+      console.warn(
+        'Purchase order account returned without an ID; purchase orders are unavailable.'
+      )
+      return null
+    }
+    throw error
+  }
 }
 
 /**

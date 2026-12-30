@@ -32,18 +32,82 @@ export interface UseUserOrderType {
   isFetching: boolean
 }
 
-const getOrders = async (params: UseUserOrder) => {
-  const client = makeGraphQLClient()
-  const variables = buildOrdersFilterParams(params)
+const FETCH_PAGE_SIZE = 200 // orders per Kibo request
+const MAX_FETCH_PAGES = 5 // safety limit: up to 1000 orders
 
-  const response = await client.request({
-    document: getOrdersQuery,
-    variables: variables,
+const matchesSearch = (order: any, term: string) => {
+  const text = term.toLowerCase()
+  const words = text.split(/\s+/).filter(Boolean)
+
+  // Order number: exact match
+  if (String(order?.orderNumber ?? '') === text) return true
+
+  return (order?.items ?? []).some((item: any) => {
+    const product = item?.product
+    const productCode = (product?.productCode ?? '').toLowerCase()
+    const variationCode = (product?.variationProductCode ?? '').toLowerCase()
+    const productName = (product?.name ?? '').toLowerCase()
+    const optionValues = (product?.options ?? []).map((option: any) =>
+      String(option?.value ?? '').toLowerCase()
+    )
+
+    return (
+      productCode.includes(text) ||
+      variationCode.includes(text) ||
+      words.every((word) => productName.includes(word)) ||
+      optionValues.some((value: any) => words.every((word) => value.includes(word)))
+    )
   })
-
-  return response?.orders
 }
 
+const getOrders = async (params: UseUserOrder) => {
+  const client = makeGraphQLClient()
+  const searchText = params.searchTerm?.trim()
+
+  // No search text: normal paged request
+  if (!searchText) {
+    const response = await client.request({
+      document: getOrdersQuery,
+      variables: buildOrdersFilterParams(params),
+    })
+    return response?.orders
+  }
+
+  // Search text: fetch server-side with the time/status filters still applied, then
+  // apply the client-side text match on top so both conditions AND together. The
+  // searchTerm itself is excluded from the server filter because the client matcher
+  // covers product name / variation code / option values, which the server-side
+  // `items.productCode cont` filter would otherwise exclude.
+  const fetchVars = buildOrdersFilterParams({
+    ...params,
+    searchTerm: undefined,
+    startIndex: 0,
+    pageSize: FETCH_PAGE_SIZE,
+  })
+
+  let allOrders: any[] = []
+  let totalPages = 1
+
+  for (let page = 0; page < Math.min(totalPages, MAX_FETCH_PAGES); page++) {
+    const response = await client.request({
+      document: getOrdersQuery,
+      variables: { ...fetchVars, startIndex: page * FETCH_PAGE_SIZE },
+    })
+    const data = response?.orders
+    allOrders = allOrders.concat(data?.items ?? [])
+    totalPages = data?.pageCount ?? 1
+  }
+
+  const matched = allOrders.filter((order) => matchesSearch(order, searchText))
+  const start = params.startIndex ?? 0
+  const size = params.pageSize || 5
+
+  return {
+    totalCount: matched.length,
+    pageCount: Math.ceil(matched.length / size),
+    items: matched.slice(start, start + size),
+  }
+}
 /**
  * [Query hook] useGetCustomerOrders uses the graphQL query
  *

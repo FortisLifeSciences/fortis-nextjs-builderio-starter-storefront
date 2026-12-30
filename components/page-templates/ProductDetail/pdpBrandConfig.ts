@@ -8,7 +8,6 @@ export type PdpSectionId =
   | 'applications'
   | 'documents'
   | 'citations'
-  | 'publicationCta'
   | 'related'
   | 'services'
   | 'resources'
@@ -32,13 +31,7 @@ export interface PdpBrandConfig {
   relatedCardVariant: 'plain' | 'branded'
 }
 
-const DEFAULT_BELOW_SECTIONS: PdpSectionId[] = [
-  'citations',
-  'publicationCta',
-  'related',
-  'services',
-  'resources',
-]
+const DEFAULT_BELOW_SECTIONS: PdpSectionId[] = ['citations', 'related', 'services', 'resources']
 
 const APPLICATION_FACT: PdpHeroFactConfig = {
   fqns: ['tenant~applications-variant', 'tenant~applications'],

@@ -20,6 +20,7 @@ import { Controller, useForm } from 'react-hook-form'
 import * as yup from 'yup'
 
 import { KiboTextBox } from '@/components/common'
+import RecaptchaNotice from '@/components/common/RecaptchaNotice'
 import { B2BAccountFormDialog } from '@/components/dialogs'
 import { ExistingUserDialog, LoginDialog } from '@/components/layout'
 import { useModalContext } from '@/context/ModalContext'
@@ -287,6 +288,16 @@ const CreateAccountTemplate = ({ prefill }: { prefill?: CreateAccountPrefill }) 
                 {errors.termsAccepted.message}
               </Typography>
             )}
+            <Box
+              sx={{
+                paddingLeft: '32px',
+                '& .recaptcha-disclosure': {
+                  marginTop: '4px',
+                },
+              }}
+            >
+              <RecaptchaNotice />
+            </Box>
           </Grid>
         </Grid>
 

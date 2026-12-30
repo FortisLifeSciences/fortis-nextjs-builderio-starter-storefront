@@ -15,10 +15,15 @@ import {
 import { Theme, useTheme } from '@mui/material/styles'
 import { useRefinementList } from 'react-instantsearch-hooks-web'
 
+import { getFacetLabel } from '@/lib/helpers/facetMapping'
+
 interface CustomRefinementListProps {
   attribute: string
   searchableAttributes: string[]
 }
+
+const INITIAL_VISIBLE_COUNT = 6
+
 const style = {
   facetRow: {
     padding: '8px 0',
@@ -67,19 +72,6 @@ const style = {
       textDecoration: 'underline',
     },
   },
-  searchInput: {
-    marginBottom: '8px',
-    width: '100%',
-    '& input': {
-      padding: '8px',
-      fontSize: '14px',
-      height: '32px',
-      borderRadius: '4px',
-      width: '100%',
-      margin: '16px 0',
-      borderBottom: 'none',
-    },
-  },
 }
 
 function CustomRefinementList({ attribute, searchableAttributes }: CustomRefinementListProps) {
@@ -89,20 +81,33 @@ function CustomRefinementList({ attribute, searchableAttributes }: CustomRefinem
   const isSearchable =
     isMobile && Array.isArray(searchableAttributes) && searchableAttributes.includes(attribute)
 
-  const { items, refine, isShowingMore, canToggleShowMore, toggleShowMore, searchForItems } =
-    useRefinementList({
-      attribute,
-      showMore: true,
-      limit: 6,
-      showMoreLimit: 100, //useRefinementList sends only 20 values by default when clicking “View More”, so I increased the limit to 100 using the showMoreLimit attribute.
-    })
+  const { items, refine, isShowingMore, canToggleShowMore, toggleShowMore } = useRefinementList({
+    attribute,
+    showMore: !isSearchable,
+    limit: isSearchable ? 100 : INITIAL_VISIBLE_COUNT,
+    showMoreLimit: 100, // useRefinementList sends only 20 values by default on "View More"
+  })
 
   const [query, setQuery] = useState('')
-  const handleSearch = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const value = e.target.value
-    setQuery(value)
-    searchForItems?.(value)
-  }
+  const [showAll, setShowAll] = useState(false)
+
+  const normalizedQuery = query.trim().toLowerCase()
+  const isSearching = isSearchable && normalizedQuery.length > 0
+
+  const filteredItems = isSearching
+    ? items.filter((item) => item.label.toLowerCase().includes(normalizedQuery))
+    : items
+
+  const visibleItems =
+    isSearchable && !isSearching && !showAll
+      ? filteredItems.slice(0, INITIAL_VISIBLE_COUNT)
+      : filteredItems
+
+  const showToggle = isSearchable
+    ? !isSearching && items.length > INITIAL_VISIBLE_COUNT
+    : canToggleShowMore
+  const isExpanded = isSearchable ? showAll : isShowingMore
+  const handleToggle = isSearchable ? () => setShowAll((prev) => !prev) : toggleShowMore
 
   return (
     <div>
@@ -110,8 +115,8 @@ function CustomRefinementList({ attribute, searchableAttributes }: CustomRefinem
       {isMobile && isSearchable && (
         <TextField
           value={query}
-          onChange={handleSearch}
-          placeholder="Search for reactivity"
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder={`Search for ${getFacetLabel(attribute)}`}
           variant="standard"
           size="small"
           fullWidth
@@ -121,7 +126,7 @@ function CustomRefinementList({ attribute, searchableAttributes }: CustomRefinem
                 <ArrowForwardIos fontSize="small" sx={{ color: 'rgb(90, 72, 251)' }} />
               </InputAdornment>
             ),
-            disableUnderline: true, // remove default underline
+            disableUnderline: true,
             sx: {
               borderBottom: '1px solid',
               borderColor: 'rgb(90, 72, 251)',
@@ -153,7 +158,7 @@ function CustomRefinementList({ attribute, searchableAttributes }: CustomRefinem
       )}
 
       {/* Facet Items */}
-      {items.map((item) => (
+      {visibleItems.map((item) => (
         <Box
           key={item.label}
           display="flex"
@@ -191,14 +196,14 @@ function CustomRefinementList({ attribute, searchableAttributes }: CustomRefinem
         </Box>
       ))}
 
-      {canToggleShowMore && (
+      {showToggle && (
         <Button
-          onClick={toggleShowMore}
+          onClick={handleToggle}
           variant="text"
           sx={{ ...style.viewMore, marginTop: '8px' }}
-          startIcon={isShowingMore ? <Remove fontSize="small" /> : <Add fontSize="small" />}
+          startIcon={isExpanded ? <Remove fontSize="small" /> : <Add fontSize="small" />}
         >
-          {isShowingMore ? 'View Less' : 'View More'}
+          {isExpanded ? 'View Less' : 'View More'}
         </Button>
       )}
     </div>

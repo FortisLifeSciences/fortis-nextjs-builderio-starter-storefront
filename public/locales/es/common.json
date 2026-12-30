@@ -139,6 +139,7 @@
   "zip-code": "Código postal",
   "no-results-found": "No se encontraron resultados",
   "lists": "Listas",
+  "unable-to-validate-billing-address": "No pudimos verificar esta dirección de facturación. Revise la ciudad, el estado y el código postal e inténtelo de nuevo.",
   "something-went-wrong": "Algo salió mal. Inténtelo de nuevo.",
   "add-all-items-to-cart": "Agregar todos los artículos al carrito",
   "add-item-to-list": "Agregar artículo a la lista",
@@ -164,5 +165,7 @@
   "search-by-name": "Buscar por nombre",
   "show-only-my-lists": "Mostrar solo mis listas",
   "view-details": "Ver detalles",
-  "quick-order": "Pedido rápido"
+  "quick-order": "Pedido rápido",
+  "no-orders-match-filters": "No se encontraron pedidos con su búsqueda o filtros.",
+  "reorder-added-to-cart": "Los artículos de este pedido se agregaron a su carrito."
 }

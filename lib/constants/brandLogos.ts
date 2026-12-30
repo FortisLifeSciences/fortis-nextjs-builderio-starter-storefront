@@ -6,7 +6,6 @@ import fortis from '@/public/Brand_Logo/fortis-logo.png'
 import ipoc from '@/public/Brand_Logo/ipoc-logo.png'
 import nanocomposix from '@/public/Brand_Logo/nanocomposix-logo.png'
 import vector from '@/public/Brand_Logo/vector-logo.png'
-import abcoreWhite from '@/public/Brand_Logo/white/abcore-logo-white.png'
 import aristaWhite from '@/public/Brand_Logo/white/arista-logo-white.png'
 import bethylWhite from '@/public/Brand_Logo/white/bethyl-logo-white.png'
 import empiricalWhite from '@/public/Brand_Logo/white/empirical-logo-white.png'
@@ -50,7 +49,7 @@ export const brandImagesWhite: Record<string, string> = {
   fortis: fortisWhite.src,
   arista: aristaWhite.src,
   bethyl: bethylWhite.src,
-  abcore: abcoreWhite.src,
+  abcore: '/Brand_Logo/white/abcore-logo-white.svg',
   empirical: empiricalWhite.src,
   nanocomposix: nanocomposixWhite.src,
   vector: vectorWhite.src,

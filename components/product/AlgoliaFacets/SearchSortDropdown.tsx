@@ -27,14 +27,8 @@ const ManualSortDropdown = ({ sortIndex, onChangeSort }: Props) => {
   }
 
   return (
-    <Box className="sortDropdownContainer">
-      <FormControl
-        className="sortWrapper"
-        fullWidth
-        size="small"
-        sx={{ minWidth: 200 }}
-        variant="outlined"
-      >
+    <Box>
+      <FormControl fullWidth size="small" sx={{ minWidth: 120 }} variant="outlined">
         <Select
           aria-label="Sort"
           value={selectedSort}

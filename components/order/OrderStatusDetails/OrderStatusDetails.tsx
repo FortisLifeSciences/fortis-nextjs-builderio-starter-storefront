@@ -199,7 +199,7 @@ const OrderStatusDetails = ({ order }: { order: CrOrder }) => {
           <Typography sx={{ fontSize: '15px', color: colors.body }}>
             {t('order-number')}{' '}
             <Box component="span" sx={{ color: colors.accent, fontWeight: 600 }}>
-              {t('order-hash', { orderNumber })}
+              {orderNumber}
             </Box>
           </Typography>
         </Stack>
@@ -236,6 +236,7 @@ const OrderStatusDetails = ({ order }: { order: CrOrder }) => {
               <Stack gap={2}>
                 {shipItems?.map((item: Maybe<CrOrderItem>) => {
                   const product = item?.product as CrProduct
+                  const { regular, special } = productGetters.getPrice(product)
                   const itemDeliveryDate = orderGetters.getExpectedDeliveryDate([
                     item,
                   ] as CrOrderItem[])
@@ -248,7 +249,7 @@ const OrderStatusDetails = ({ order }: { order: CrOrder }) => {
                         <Typography
                           sx={{ fontWeight: 600, fontSize: '17px', color: colors.subtitle }}
                         >
-                          {t('currency', { val: productGetters.getPrice(product).regular })}
+                          {t('currency', { val: special ?? regular })}
                         </Typography>
                       </Stack>
                       <Typography sx={{ fontSize: '12px', color: colors.placeholder }}>

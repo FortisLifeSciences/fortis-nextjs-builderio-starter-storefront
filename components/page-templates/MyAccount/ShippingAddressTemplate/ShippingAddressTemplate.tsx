@@ -10,6 +10,7 @@ import AddressDisplayCard from './AddressDisplayCard'
 import AddressEditForm from './AddressEditForm'
 import AddressRemoveDialog from './AddressRemoveDialog'
 import { KiboPagination } from '@/components/common'
+import RecaptchaNotice from '@/components/common/RecaptchaNotice'
 import { AccountPageHeader, accountActionButton, accountType } from '@/components/my-account/common'
 import { useModalContext, useSnackbarContext } from '@/context'
 import {
@@ -21,6 +22,7 @@ import {
 import { AddressType, CountryCode } from '@/lib/constants'
 import { userGetters } from '@/lib/getters'
 import { buildAddressParams, validateGoogleReCaptcha } from '@/lib/helpers'
+import { matchesValidatedAddress } from '@/lib/helpers/matchesValidatedAddress'
 import type { Address } from '@/lib/types'
 
 import type { AddressEditFormValues } from './AddressEditForm'
@@ -30,6 +32,7 @@ import type {
   CustomerAccount,
   CustomerContact,
   CustomerContactCollection,
+  Maybe,
 } from '@/lib/gql/types'
 
 interface ShippingAddressTemplateProps {
@@ -83,6 +86,7 @@ const getCreatedOrder = (contact?: CustomerContact) =>
   contact?.auditInfo?.createDate
     ? new Date(contact.auditInfo.createDate).getTime()
     : Number(contact?.id ?? 0)
+
 const ShippingAddressTemplate = (props: ShippingAddressTemplateProps) => {
   const { user, contacts } = props
   const { t } = useTranslation('common')
@@ -253,11 +257,19 @@ const ShippingAddressTemplate = (props: ShippingAddressTemplateProps) => {
         !allowInvalidAddresses &&
         addressWithDefaults?.contact?.address?.countryCode === CountryCode.US
       ) {
-        await validateCustomerAddress.mutateAsync({
-          addressValidationRequestInput: {
-            address: addressWithDefaults?.contact?.address as CuAddress,
-          },
-        })
+        const candidates: Maybe<CuAddress>[] | undefined | null =
+          await validateCustomerAddress.mutateAsync({
+            addressValidationRequestInput: {
+              address: addressWithDefaults?.contact?.address as CuAddress,
+            },
+          })
+
+        if (
+          !candidates?.some((candidate) => candidate && matchesValidatedAddress(values, candidate))
+        ) {
+          showSnackbar(String(t('unable-to-save-shipping-address')), 'error')
+          return
+        }
       }
 
       if (addressWithDefaults?.contact?.id) {
@@ -296,17 +308,20 @@ const ShippingAddressTemplate = (props: ShippingAddressTemplateProps) => {
   }
 
   const renderEditForm = () => (
-    <AddressEditForm
-      customerContact={editingContact}
-      isDefault={isDefaultAddress}
-      isNew={isAdding}
-      onSave={(values, makeDefault) =>
-        reCaptchaKey
-          ? submitFormWithRecaptcha(values, makeDefault)
-          : handleSaveAddress(values, makeDefault)
-      }
-      onCancel={resetForm}
-    />
+    <>
+      <AddressEditForm
+        customerContact={editingContact}
+        isDefault={isDefaultAddress}
+        isNew={isAdding}
+        onSave={(values, makeDefault) =>
+          reCaptchaKey
+            ? submitFormWithRecaptcha(values, makeDefault)
+            : handleSaveAddress(values, makeDefault)
+        }
+        onCancel={resetForm}
+      />
+      {reCaptchaKey && <RecaptchaNotice />}
+    </>
   )
 
   return (

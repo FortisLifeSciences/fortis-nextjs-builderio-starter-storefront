@@ -98,7 +98,7 @@ const ManualFacetBlock = ({
                 <TextField
                   value={searchQuery}
                   onChange={(e) => handleSearchChange(facet, e.target.value)}
-                  placeholder="Begin typing..."
+                  placeholder={`Search for ${getFacetLabel(facet)}`}
                   variant="standard"
                   size="small"
                   fullWidth
@@ -119,8 +119,8 @@ const ManualFacetBlock = ({
                     marginBottom: '8px',
                     width: '100%',
                     '& input': {
-                      padding: '0px 0px 8px 0px',
-                      fontSize: '18px',
+                      padding: '8px 0px',
+                      fontSize: '14px',
                       fontWeight: 500,
                       color: 'rgb(48, 41, 154)',
                       '&::placeholder': {

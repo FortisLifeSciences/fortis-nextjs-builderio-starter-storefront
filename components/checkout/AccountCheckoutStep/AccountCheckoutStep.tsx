@@ -47,8 +47,19 @@ import {
 } from '@/components/common'
 import { toE164PhoneNumber } from '@/components/common/KiboPhoneInput/KiboPhoneInput'
 import { useAuthContext } from '@/context'
-import { useGetCurrentCustomer, useUpdateOrder } from '@/hooks'
-import { AccountType, CurrencyCode, PaymentType, PaymentWorkflow } from '@/lib/constants'
+import {
+  useGetCurrentCustomer,
+  useGetCustomerAccountContact,
+  useUpdateOrder,
+  useValidateCustomerAddress,
+} from '@/hooks'
+import {
+  AccountType,
+  CountryCode,
+  CurrencyCode,
+  PaymentType,
+  PaymentWorkflow,
+} from '@/lib/constants'
 import { cardGetters, orderGetters, userGetters } from '@/lib/getters'
 import {
   buildCardPaymentActionForCheckoutParams,
@@ -56,6 +67,7 @@ import {
   getCvvLengthForCardType,
   tokenizeCreditCardPayment,
 } from '@/lib/helpers'
+import { matchesValidatedAddress } from '@/lib/helpers/matchesValidatedAddress'
 import {
   CARDHOLDER_NAME_MAX_LENGTH,
   isCardholderNameValid,
@@ -79,10 +91,12 @@ import type {
 import type {
   CardCollection,
   CrContact,
+  CustomerContact,
   CrOrder,
   CrPurchaseOrderPayment,
   CustomerContactCollection,
   CustomerPurchaseOrderAccount,
+  CuAddress,
   Maybe,
   PaymentActionInput,
 } from '@/lib/gql/types'
@@ -143,6 +157,26 @@ const sameAsShippingLabelSx = {
     letterSpacing: '-0.065px',
   },
 }
+
+const toOrderContact = (
+  contact: CrContact | CustomerContact,
+  fallbackEmail?: Maybe<string>
+): CrContact => ({
+  id: contact.id,
+  email: contact.email || fallbackEmail,
+  firstName: contact.firstName,
+  lastNameOrSurname: contact.lastNameOrSurname,
+  companyOrOrganization: contact.companyOrOrganization,
+  phoneNumbers: { home: contact.phoneNumbers?.home },
+  address: {
+    address1: contact.address?.address1,
+    address2: contact.address?.address2,
+    cityOrTown: contact.address?.cityOrTown,
+    stateOrProvince: contact.address?.stateOrProvince,
+    postalOrZipCode: contact.address?.postalOrZipCode,
+    countryCode: contact.address?.countryCode,
+  },
+})
 
 const isOk = (value: string | null | undefined, pattern: RegExp) =>
   !value?.trim() || pattern.test(value.trim())
@@ -212,8 +246,10 @@ const AccountCheckoutStep = (props: AccountCheckoutStepProps) => {
   const { publicRuntimeConfig } = getConfig()
   const pciHost = publicRuntimeConfig?.pciHost
   const apiHost = publicRuntimeConfig?.apiHost as string
+  const allowInvalidAddresses = publicRuntimeConfig?.allowInvalidAddresses
   const { user } = useAuthContext()
   const { updateOrder } = useUpdateOrder()
+  const { validateCustomerAddress } = useValidateCustomerAddress()
   const queryClient = useQueryClient()
   const { data: customerAccountForShippingPreference } = useGetCurrentCustomer()
   const shippingPreferenceAttr = customerAccountForShippingPreference?.attributes?.find(
@@ -353,8 +389,25 @@ const AccountCheckoutStep = (props: AccountCheckoutStepProps) => {
   const [selectedCardId, setSelectedCardId] = useState('')
   const activeCardId = selectedCardId || defaultSavedCardId || NEW_CARD_OPTION
   const selectedSavedCard = savedCards.find((card) => card.cardInfo?.id === activeCardId)
-  const savedCardBillingContact = selectedSavedCard?.billingAddressInfo?.contact?.address?.address1
+  const selectedCardContactId =
+    cardCollection?.items?.find((card) => card?.id === activeCardId)?.contactId ??
+    selectedSavedCard?.cardInfo?.contactId ??
+    selectedSavedCard?.billingAddressInfo?.contact?.id
+
+  const contactFromList = selectedSavedCard?.billingAddressInfo?.contact?.address?.address1
     ? selectedSavedCard.billingAddressInfo.contact
+    : undefined
+
+  const contactIdToFetch = selectedSavedCard ? selectedCardContactId ?? undefined : undefined
+
+  const { data: fetchedCardContact, isLoading: isCardContactQueryLoading } =
+    useGetCustomerAccountContact(customerAccountId as number, contactIdToFetch)
+
+  const rawCardContact = fetchedCardContact?.address?.address1
+    ? fetchedCardContact
+    : contactFromList
+  const savedCardBillingContact: CrContact | undefined = rawCardContact
+    ? toOrderContact(rawCardContact, checkout?.email)
     : undefined
 
   const [cvv, setCvv] = useState('')
@@ -816,6 +869,44 @@ const AccountCheckoutStep = (props: AccountCheckoutStepProps) => {
     setIsPlacingOrder(true)
     setPlaceOrderError('')
     try {
+      const billingAddressToValidate: CuAddress | undefined = isPurchaseOrder
+        ? billingAddressSameAsShipping
+          ? undefined
+          : {
+              address1: billingAddressOverride.address1,
+              address2: billingAddressOverride.address2,
+              countryCode: billingAddressOverride.countryCode,
+              stateOrProvince: billingAddressOverride.stateOrProvince,
+              cityOrTown: billingAddressOverride.cityOrTown,
+              postalOrZipCode: billingAddressOverride.postalOrZipCode,
+            }
+        : !selectedSavedCard && !billingSameAsShipping
+        ? (billingContactForm?.address as CuAddress | undefined)
+        : undefined
+
+      if (!allowInvalidAddresses && billingAddressToValidate?.countryCode === CountryCode.US) {
+        let candidates: Maybe<CuAddress>[] | undefined | null
+        try {
+          candidates = await validateCustomerAddress.mutateAsync({
+            addressValidationRequestInput: { address: billingAddressToValidate },
+          })
+        } catch (error) {
+          console.error('Error: validate billing address', error)
+          setPlaceOrderError(t('unable-to-validate-billing-address'))
+          return
+        }
+
+        if (
+          !candidates?.some(
+            (candidate: Maybe<CuAddress>) =>
+              candidate && matchesValidatedAddress(billingAddressToValidate, candidate)
+          )
+        ) {
+          setPlaceOrderError(t('unable-to-validate-billing-address'))
+          return
+        }
+      }
+
       const paymentAction = isPurchaseOrder
         ? buildPurchaseOrderPaymentAction()
         : selectedSavedCard

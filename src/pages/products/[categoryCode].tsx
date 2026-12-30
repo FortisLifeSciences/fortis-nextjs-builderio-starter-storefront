@@ -20,15 +20,17 @@ import {
   useCurrentRefinements,
   Hits,
   Pagination,
+  useInstantSearch,
 } from 'react-instantsearch-hooks-web'
 
 import { FullWidthDivider } from '@/components/common'
 import { PLPStyles } from '@/components/page-templates/ProductListingTemplate/ProductListingTemplate.styles'
-import { ProductHitGridView } from '@/components/product'
+import { ProductHitGridView, ProductViewSwitch, useProductView } from '@/components/product'
 import CustomRefinementList from '@/components/product/AlgoliaFacets/CustomRefinementList'
 import CustomSortBy from '@/components/product/AlgoliaFacets/CustomSortBy'
 import DesktopRefinement from '@/components/product/AlgoliaFacets/DesktopRefinment'
 import PLPSearchBox from '@/components/product/AlgoliaFacets/PLPSearchBox'
+import useCategorySearchHistory from '@/components/product/AlgoliaFacets/useCategorySearchHistory'
 import {
   getStaticSearchableFacets,
   productIndex,
@@ -69,6 +71,31 @@ const { publicRuntimeConfig } = getConfig()
 const apiKey = publicRuntimeConfig?.builderIO?.apiKey
 
 builder.init(apiKey)
+
+type CategoryCombineMapping = Record<string, string[]>
+
+const getLibraryCategoryCombineMapping = (): CategoryCombineMapping => {
+  try {
+    return JSON.parse(process.env.NEXT_PUBLIC_CATEGORY_COMBINE_MAPPING || '{}')
+  } catch (error) {
+    console.error('Invalid library category combine mapping:', error)
+    return {}
+  }
+}
+
+const getCategoryFacetFilters = (categoryCode: string): string[][] => {
+  const normalizedCategory = categoryCode.toLowerCase()
+
+  const mapping = getLibraryCategoryCombineMapping()
+  const additionalCategories = mapping[normalizedCategory] || []
+
+  const categories = [
+    normalizedCategory,
+    ...additionalCategories.map((category) => category.toLowerCase()),
+  ]
+
+  return [categories.map((category) => `category_pages:${category}`)]
+}
 
 function getMetaData(data: unknown): MetaData {
   const d = (data || {}) as Record<string, unknown>
@@ -186,8 +213,9 @@ export async function getStaticProps(
   //filters: `category_pages:${categoryCode}`,
   //facets: ['*'],
   //})
+
   const result = await productIndex.search('', {
-    filters: `category_pages:${categoryCode}`,
+    facetFilters: getCategoryFacetFilters(categoryCode),
     facets: ['*'],
   })
   // INVALID CATEGORY -> 404
@@ -220,22 +248,28 @@ const MyHitsComponent = ({
   categoryCode,
   facets,
   searchableAttributes,
+  savedScrollY,
 }: {
   categoryCode: string
   facets: any
   searchableAttributes: any
+  savedScrollY?: number
 }) => {
   const infiniteHits = useInfiniteHits<BaseHit>(),
     results = infiniteHits.results,
     theme = useTheme(),
     isMobile = useMediaQuery(theme.breakpoints.down('md'))
   const { t } = useTranslation('common')
+  const { status } = useInstantSearch()
 
   const algoliaQueryId = localStorage.getItem('algoliaQueryId')
   if (algoliaQueryId || algoliaQueryId !== '') {
     localStorage.setItem('algoliaQueryId', '')
   }
   const [isFilterOpen, setIsFilterOpen] = useState(false)
+  const [productView] = useProductView()
+  const hasRestoredScroll = useRef(false)
+  const isRestoringSavedScroll = useRef(savedScrollY !== undefined)
   const currentRefinements = useCurrentRefinements().items
   const refinementSignature = JSON.stringify(
     currentRefinements.map(({ attribute, refinements }) => [
@@ -243,7 +277,6 @@ const MyHitsComponent = ({
       refinements.map(({ value }) => value),
     ])
   )
-  const previousRefinementSignature = useRef(refinementSignature)
 
   const { publicRuntimeConfig } = getConfig()
   const algoliaFacets = facets
@@ -251,11 +284,38 @@ const MyHitsComponent = ({
   const categoryCodeVal = categoryCode
   useConfigure({
     hitsPerPage: 15,
-    filters: `category_pages:${categoryCode}`,
+    facetFilters: getCategoryFacetFilters(categoryCode),
     clickAnalytics: true,
   } as any)
 
   const shouldScrollToResults = useRef(false)
+
+  useEffect(() => {
+    if (hasRestoredScroll.current || savedScrollY === undefined) return
+    if (status !== 'idle') return
+    const hasHits = infiniteHits.hits.length > 0
+    let tries = 0
+    let frame = 0
+
+    const tryRestore = () => {
+      const maxScroll = document.documentElement.scrollHeight - window.innerHeight
+      const pageIsTallEnough = maxScroll >= savedScrollY
+
+      if (pageIsTallEnough || tries >= 60) {
+        if (hasHits || pageIsTallEnough) {
+          window.scrollTo({ top: savedScrollY, behavior: 'auto' })
+        }
+        hasRestoredScroll.current = true
+        isRestoringSavedScroll.current = false
+        return
+      }
+      tries += 1
+      frame = window.requestAnimationFrame(tryRestore)
+    }
+
+    frame = window.requestAnimationFrame(tryRestore)
+    return () => window.cancelAnimationFrame(frame)
+  }, [infiniteHits.hits.length, savedScrollY, status])
 
   useEffect(() => {
     if (isFilterOpen || !shouldScrollToResults.current) return
@@ -266,18 +326,6 @@ const MyHitsComponent = ({
       block: 'start',
     })
   }, [isFilterOpen])
-
-  useEffect(() => {
-    if (previousRefinementSignature.current === refinementSignature) return
-
-    previousRefinementSignature.current = refinementSignature
-    if (isMobile) return
-
-    document.getElementById('product-listing-section')?.scrollIntoView({
-      behavior: 'smooth',
-      block: 'start',
-    })
-  }, [isMobile, refinementSignature])
 
   const onFilterByClose = () => {
     shouldScrollToResults.current = true
@@ -458,7 +506,15 @@ const MyHitsComponent = ({
             <Box sx={{ ...PLPStyles.totalResults, marginTop: 0 }}>
               {t('no-of-products', { count: results?.nbHits ?? 0 })}
             </Box>
-            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <Box
+              sx={{
+                display: 'flex',
+                flexWrap: { xs: 'wrap', md: 'nowrap' },
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: { xs: '6px', md: 0 },
+              }}
+            >
               <Box sx={{ ...PLPStyles.filterBy, minWidth: 'auto', marginTop: 0 }}>
                 <IconButton
                   onClick={() => setIsFilterOpen(!isFilterOpen)}
@@ -480,9 +536,13 @@ const MyHitsComponent = ({
                 </IconButton>
               </Box>
               <CustomSortBy items={sortingOptions} />
+              <ProductViewSwitch sx={{ marginLeft: { xs: 'auto', md: '12px' } }} />
             </Box>
           </Box>
-          <Box className="product-grid-view" sx={{ marginLeft: '0 !important', marginTop: '18px' }}>
+          <Box
+            className={`product-grid-view${productView === 'list' ? ' is-list-view' : ''}`}
+            sx={{ marginLeft: '0 !important', marginTop: '18px' }}
+          >
             <Hits hitComponent={ProductHitGridView} />
           </Box>
         </Box>
@@ -499,6 +559,7 @@ const CategoryPage: NextPage<CategoryPageType> = (props) => {
   const router = useRouter()
   const { publicRuntimeConfig } = getConfig()
   const categoryCode = (props.categoryCode as string) || (router.query.categoryCode as string)
+  const { initialUiState, onStateChange, savedScrollY } = useCategorySearchHistory(categoryCode)
   const facets = props.facets
   const searchableAttributes = props.searchableAttributes
   const [analyticsConsent, setAnalyticsConsent] = useState(false)
@@ -558,6 +619,8 @@ const CategoryPage: NextPage<CategoryPageType> = (props) => {
         key={categoryCode}
         searchClient={instantSearchClient}
         indexName="products"
+        initialUiState={initialUiState}
+        onStateChange={onStateChange}
         insights={
           analyticsConsent
             ? {
@@ -582,6 +645,7 @@ const CategoryPage: NextPage<CategoryPageType> = (props) => {
           categoryCode={categoryCode}
           facets={facets}
           searchableAttributes={searchableAttributes}
+          savedScrollY={savedScrollY}
         />
       </InstantSearch>
     </>

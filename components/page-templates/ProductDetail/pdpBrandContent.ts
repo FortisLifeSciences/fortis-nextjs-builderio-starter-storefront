@@ -35,13 +35,6 @@ export interface PdpResourceCard {
   newTab?: boolean
 }
 
-export interface PdpPublicationCta {
-  title: string
-  copy: string
-  ctaLabel: string
-  href: string
-}
-
 export interface PdpSecondaryCta {
   label: string
   href: string
@@ -54,16 +47,8 @@ export interface PdpBrandContent {
   brandCard?: PdpBrandCardContent
   services: PdpServiceCard[]
   resources: PdpResourceCard[]
-  publicationCta?: PdpPublicationCta
   secondaryCtas: PdpSecondaryCta[]
   relatedCtaLabel: string
-}
-
-const SHARED_PUBLICATION_CTA: PdpPublicationCta = {
-  title: 'Using this product in your research?',
-  copy: 'Published applications help other scientists evaluate reagents and accelerate assay development.',
-  ctaLabel: 'Upload Your Publication',
-  href: '/contact-us',
 }
 
 const CONTACT_ROWS: PdpSupportRow[] = [
@@ -166,7 +151,6 @@ export const PDP_BRAND_CONTENT: Record<PdpBrandKey, PdpBrandContent> = {
         'Bulk quantities, custom formulations and gold conjugation option are available to support your projects needs.',
       ],
     },
-    publicationCta: SHARED_PUBLICATION_CTA,
     secondaryCtas: [
       { label: 'Request a Sample', href: '/contact-us', variant: 'filled' },
       { label: 'Order in Bulk', href: '/bulk-custom-oem', variant: 'outline', bulk: true },
@@ -240,7 +224,6 @@ export const PDP_BRAND_CONTENT: Record<PdpBrandKey, PdpBrandContent> = {
       ],
       href: 'https://www.fortislife.com/bethyl-laboratories',
     },
-    publicationCta: SHARED_PUBLICATION_CTA,
     secondaryCtas: [
       { label: 'Bulk Request', href: '/bulk-custom-oem', variant: 'outline', bulk: true },
     ],
@@ -254,12 +237,11 @@ export const PDP_BRAND_CONTENT: Record<PdpBrandKey, PdpBrandContent> = {
       stars: true,
       logos: [],
       benefits: [
-        'Immune-Derived Natural VHH Libraries',
-        'NGS-Characterized Diversity',
-        'VHH Discovery Services',
+        'Natural VHH Libraries',
+        'Sequence-Characterized Diversity',
+        'Custom Discovery Services',
       ],
     },
-    publicationCta: SHARED_PUBLICATION_CTA,
     secondaryCtas: [
       { label: 'Bulk Request', href: '/bulk-custom-oem', variant: 'outline', bulk: true },
     ],
@@ -269,7 +251,6 @@ export const PDP_BRAND_CONTENT: Record<PdpBrandKey, PdpBrandContent> = {
   },
   default: {
     supportRows: [...CONTACT_ROWS, technicalSupportRow('50+ years of antibody expertise')],
-    publicationCta: SHARED_PUBLICATION_CTA,
     secondaryCtas: [],
     relatedCtaLabel: 'See Product Details',
     services: [],
@@ -277,5 +258,41 @@ export const PDP_BRAND_CONTENT: Record<PdpBrandKey, PdpBrandContent> = {
   },
 }
 
-export const getPdpBrandContent = (brandKey: PdpBrandKey): PdpBrandContent =>
-  PDP_BRAND_CONTENT[brandKey] ?? PDP_BRAND_CONTENT.default
+const NAIVE_VHH_RESOURCES: PdpResourceCard[] = [
+  {
+    id: 'naive-flex-data-pack',
+    title: 'AbNano VHH Naive FLEX Data Pack',
+    ctaLabel: 'Download the Data Pack',
+    href: '/ab-nano-vhh-naive-flex-library-data-pack-for-pilot-studies',
+    icon: '/pdp/resources/file-check-02.svg',
+  },
+  {
+    id: 'naive-library-data-pack',
+    title: 'AbNano VHH Naive Library Data Pack',
+    ctaLabel: 'Download the Data Pack',
+    href: '/resources/antibody-resources/abnano-vhh-naive-library-data-pack',
+    icon: '/pdp/resources/file-02.svg',
+  },
+  {
+    id: 'pd-l1-vhh-binders-poster',
+    title:
+      'Poster: Nanomolar VHH binders of PD-L1 and Other Therapeutic Targets from the AbNano VHH Naïve Library',
+    ctaLabel: 'View the Poster',
+    href: '/resources/antibody-resources/nanomolar-vhh-binders-of-pd-l1-and-other-therapeutic-targets-from-the-abnano-vhh-naive-library',
+    icon: '/pdp/resources/file-05.svg',
+  },
+]
+
+const PRODUCT_RESOURCES: Record<string, PdpResourceCard[]> = {
+  'abnano-vhh-naive': NAIVE_VHH_RESOURCES,
+  'abnano-vhh-naive-flex': NAIVE_VHH_RESOURCES,
+}
+
+export const getPdpBrandContent = (
+  brandKey: PdpBrandKey,
+  productCode?: string | null
+): PdpBrandContent => {
+  const content = PDP_BRAND_CONTENT[brandKey] ?? PDP_BRAND_CONTENT.default
+  const resources = productCode ? PRODUCT_RESOURCES[productCode.toLowerCase()] : undefined
+  return resources ? { ...content, resources } : content
+}

@@ -68,6 +68,11 @@ export const ProductCardLayoutStyles = {
       padding: 0,
     },
   },
+  cardContentWithNewVariantTag: {
+    [PHONE]: {
+      paddingTop: '44px',
+    },
+  },
   eyebrow: {
     display: 'flex',
     flexWrap: 'wrap',
@@ -116,12 +121,13 @@ export const ProductCardLayoutStyles = {
   tagsRow: {
     gap: '5px',
     marginTop: '7px',
+    // On phones the tags are plain text, one per line (each one cut with an ellipsis if too long).
     [PHONE]: {
-      display: 'block',
+      display: 'flex',
+      flexDirection: 'column',
+      flexWrap: 'nowrap',
+      gap: 0,
       marginTop: '3px',
-      overflow: 'hidden',
-      whiteSpace: 'nowrap',
-      textOverflow: 'ellipsis',
       color: '#5C5A70',
       fontFamily: 'Poppins',
       fontSize: '12.5px',
@@ -131,7 +137,11 @@ export const ProductCardLayoutStyles = {
   tagPill: {
     fontSize: '9.5px',
     [PHONE]: {
-      display: 'inline',
+      display: 'block',
+      minWidth: 0,
+      overflow: 'hidden',
+      whiteSpace: 'nowrap',
+      textOverflow: 'ellipsis',
       padding: 0,
       backgroundColor: 'transparent',
       borderRadius: 0,
@@ -139,9 +149,6 @@ export const ProductCardLayoutStyles = {
       fontSize: '12.5px',
       fontWeight: '400',
       lineHeight: 1.45,
-      '& + &::before': {
-        content: '" · "',
-      },
     },
   },
   badgeRow: {
@@ -236,7 +243,7 @@ export const ProductCardLayoutStyles = {
       color: '#5C5A70',
       fontSize: '12.5px',
       '&::before': {
-        content: '"/ "',
+        content: '"· "',
       },
     },
   },
