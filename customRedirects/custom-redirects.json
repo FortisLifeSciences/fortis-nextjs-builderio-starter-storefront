@@ -1408,5 +1408,20 @@
     "source": "/resources/diagnostic-resources",
     "destination": "https://fortis-dx.com/blog/",
     "statusCode": 301
+  },
+  {
+    "source": "/resources/antibody-resources/loop-mediated-isothermal-amplification-vhh-inhibitor",
+    "destination": "/resources/antibody-resources/vhh-inhibitors-lamp-background-amplification",
+    "statusCode": 301
+  },
+  {
+    "source": "/fortis-life-sciences-launches-abpico",
+    "destination": "/introducing-abpico-bovine-discovery",
+    "statusCode": 301
+  },
+  {
+    "source": "/ab-nano-vhh-naive-flex-library-data-pack-for-pilot-studies",
+    "destination": "/resources/antibody-resources/abnano-vhh-naive-flex-library-data-pack",
+    "statusCode": 301
   }
 ]
