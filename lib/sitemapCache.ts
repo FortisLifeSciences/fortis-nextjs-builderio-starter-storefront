@@ -1,4 +1,4 @@
-import { get, put } from '@vercel/blob'
+import { get, list, put } from '@vercel/blob'
 
 const memoryStore = new Map<string, string>()
 
@@ -52,8 +52,21 @@ export async function getCachedSitemap(key: string): Promise<string | null> {
 
   const pathname = getBlobPathname(key)
   try {
-    console.info('[Sitemap Cache] Blob read started', { pathname })
-    const blob = await get(pathname, { access: 'public' })
+    console.info('[Sitemap Cache] Blob lookup started', { pathname })
+    const { blobs } = await list({ prefix: pathname })
+    const matchingBlob = blobs.find((blob) => blob.pathname === pathname)
+
+    if (!matchingBlob) {
+      console.warn('[Sitemap Cache] Blob pathname not found', {
+        pathname,
+        prefixMatchCount: blobs.length,
+      })
+      return null
+    }
+
+    // Use the URL returned by Blob. Passing the percent-encoded pathname to
+    // get() can make the SDK encode '%' again and miss the stored object.
+    const blob = await get(matchingBlob.url, { access: 'public' })
 
     if (!blob || blob.statusCode !== 200 || !blob.stream) {
       console.warn('[Sitemap Cache] Blob read returned no usable stream', {
