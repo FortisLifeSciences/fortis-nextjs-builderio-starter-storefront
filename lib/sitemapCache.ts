@@ -52,14 +52,27 @@ export async function getCachedSitemap(key: string): Promise<string | null> {
 
   const pathname = getBlobPathname(key)
   try {
-    console.info('[Sitemap Cache] Blob lookup started', { pathname })
-    const { blobs } = await list({ prefix: pathname })
-    const matchingBlob = blobs.find((blob) => blob.pathname === pathname)
+    const prefix = `cache/${getCacheEnvironment()}/sitemaps/`
+    console.info('[Sitemap Cache] Blob lookup started', { pathname, prefix })
+
+    let cursor: string | undefined
+    let matchingBlob: Awaited<ReturnType<typeof list>>['blobs'][number] | undefined
+    let listedCount = 0
+    let hasMore = true
+
+    while (hasMore && !matchingBlob) {
+      const page = await list({ prefix, cursor })
+      listedCount += page.blobs.length
+      matchingBlob = page.blobs.find((blob) => blob.pathname === pathname)
+      cursor = page.cursor
+      hasMore = page.hasMore
+    }
 
     if (!matchingBlob) {
       console.warn('[Sitemap Cache] Blob pathname not found', {
         pathname,
-        prefixMatchCount: blobs.length,
+        prefix,
+        listedCount,
       })
       return null
     }
