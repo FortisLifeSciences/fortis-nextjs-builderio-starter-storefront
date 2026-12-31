@@ -263,7 +263,7 @@ const NAIVE_VHH_RESOURCES: PdpResourceCard[] = [
     id: 'naive-flex-data-pack',
     title: 'AbNano VHH Naive FLEX Data Pack',
     ctaLabel: 'Download the Data Pack',
-    href: '/ab-nano-vhh-naive-flex-library-data-pack-for-pilot-studies',
+    href: '/resources/antibody-resources/abnano-vhh-naive-flex-library-data-pack',
     icon: '/pdp/resources/file-check-02.svg',
   },
   {
