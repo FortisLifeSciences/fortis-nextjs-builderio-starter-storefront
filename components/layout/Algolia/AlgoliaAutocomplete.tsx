@@ -329,13 +329,11 @@ const AlgoliaAutocomplete = ({ detachedMediaQuery }: AlgoliaAutocompleteProps = 
             },
             item({ item, html }: { item: any; html: any }) {
               // const link = (item && item.product_url) || '#'
-              const link =
-                item && item.product_url
-                  ? item.product_url +
-                    (item.product_url.includes('?selected=')
-                      ? '&queryID=' + item.__autocomplete_queryID
-                      : '?queryID=' + item.__autocomplete_queryID)
-                  : '#'
+              let link = item?.product_url || '#'
+              if (item?.product_url && item.__autocomplete_queryID) {
+                const separator = item.product_url.includes('?') ? '&' : '?'
+                link += `${separator}queryID=${item.__autocomplete_queryID}`
+              }
               const title =
                 typeof item && item.product_name === 'string'
                   ? item.product_name.split(' | ')[0]

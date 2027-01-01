@@ -1,3 +1,5 @@
+import { useState, useEffect } from 'react'
+
 import { BuilderComponent, builder } from '@builder.io/react'
 import { setPixelProperties } from '@builder.io/utils'
 import '@builder.io/widgets'
@@ -10,6 +12,7 @@ import useCategorySearchHistory from '@/components/product/AlgoliaFacets/useCate
 import ResourcesHitComponent from '@/components/product/ProductHit/resources/ResourcesHitComponent'
 import getCategoryTree from '@/lib/api/operations/get-category-tree'
 import { searchClient, instantSearchClient, productIndex } from '@/lib/api/util/algolia'
+import { hasAnalyticsConsent, onConsentChange } from '@/lib/consent/consent'
 import type { CategoryTreeResponse } from '@/lib/types'
 import type { MetaData } from '@/lib/types'
 import { combineSchemaJson, extractBuilderSchema } from '@/lib/utils/extract-builder-schema'
@@ -219,6 +222,14 @@ const Page = (props: any) => {
     section?.data?.canonicalUrl ||
     staticCanonicalURL
 
+  const [analyticsConsent, setAnalyticsConsent] = useState(() => hasAnalyticsConsent())
+
+  useEffect(() => {
+    const syncConsent = () => setAnalyticsConsent(hasAnalyticsConsent())
+    syncConsent()
+    return onConsentChange(syncConsent)
+  }, [])
+
   if (resourcesPage && resourceCategoryCode) {
     return (
       <>
@@ -249,7 +260,7 @@ const Page = (props: any) => {
           <Configure
             {...({
               hitsPerPage: 15,
-              clickAnalytics: true,
+              clickAnalytics: analyticsConsent,
               filters: `category_url:"${
                 pathLength === 1
                   ? resourceCategoryCode

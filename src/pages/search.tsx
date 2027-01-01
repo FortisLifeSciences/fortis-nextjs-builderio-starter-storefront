@@ -19,8 +19,6 @@ import {
 import { CircularProgress } from '@mui/material'
 import { useTheme } from '@mui/material/styles'
 import { liteClient as algoliasearch } from 'algoliasearch/lite'
-import 'swiper/css'
-import 'swiper/css/navigation'
 import getConfig from 'next/config'
 import { useRouter } from 'next/router'
 import { useTranslation } from 'next-i18next'
@@ -42,7 +40,7 @@ import useSearchFiltersHistory, {
 } from '@/components/product/AlgoliaFacets/useSearchFiltersHistory'
 import { useGetSearchedProducts } from '@/hooks'
 import { productSearch } from '@/lib/api/operations'
-import { hasAnalyticsConsent } from '@/lib/consent/consent'
+import { hasAnalyticsConsent, onConsentChange } from '@/lib/consent/consent'
 import type { CategorySearchParams, MetaData, PageWithMetaData } from '@/lib/types'
 
 import type { ProductSearchResult } from '@/lib/gql/types'
@@ -164,6 +162,14 @@ const SearchPage: NextPage<SearchPageType> = (props) => {
     }
   }, [router.query, router])
 
+  const [analyticsConsent, setAnalyticsConsent] = useState(() => hasAnalyticsConsent())
+
+  useEffect(() => {
+    const syncConsent = () => setAnalyticsConsent(hasAnalyticsConsent())
+    syncConsent()
+    return onConsentChange(syncConsent)
+  }, [])
+
   const breadcrumbs = [
     { text: 'Home', link: '/' },
     { text: 'Search Results', link: router.asPath },
@@ -238,7 +244,7 @@ const SearchPage: NextPage<SearchPageType> = (props) => {
             {
               indexName: 'builder-page',
               query,
-              clickAnalytics: true,
+              clickAnalytics: analyticsConsent,
             },
             {
               indexName: sortIndex,
@@ -247,7 +253,7 @@ const SearchPage: NextPage<SearchPageType> = (props) => {
               page: pagination.productsPage,
               facets: ['*'],
               filters,
-              clickAnalytics: true,
+              clickAnalytics: analyticsConsent,
             },
           ],
         })
@@ -276,7 +282,7 @@ const SearchPage: NextPage<SearchPageType> = (props) => {
       setManualSearchResults(null)
       setLoading(false)
     }
-  }, [searchQuery, sortIndex, pagination.productsPage, selectedFilters])
+  }, [searchQuery, sortIndex, pagination.productsPage, selectedFilters, analyticsConsent])
 
   const trackViewedFilters = (filters: Record<string, string[]>) => {
     const filterList = Object.entries(filters).flatMap(([facet, values]) =>
@@ -422,11 +428,13 @@ const SearchPage: NextPage<SearchPageType> = (props) => {
           }
 
           //setting queryID for to use different places
-          if (hasAnalyticsConsent()) {
+          if (analyticsConsent) {
             const algoliaQueryId = localStorage.getItem('algoliaQueryId')
             if (!algoliaQueryId || algoliaQueryId !== result.queryID) {
               localStorage.setItem('algoliaQueryId', result.queryID || '')
             }
+          } else {
+            localStorage.removeItem('algoliaQueryId')
           }
 
           return (

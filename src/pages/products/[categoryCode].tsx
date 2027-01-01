@@ -245,11 +245,13 @@ export async function getStaticProps(
 }
 
 const MyHitsComponent = ({
+  analyticsConsent,
   categoryCode,
   facets,
   searchableAttributes,
   savedScrollY,
 }: {
+  analyticsConsent: boolean
   categoryCode: string
   facets: any
   searchableAttributes: any
@@ -285,7 +287,7 @@ const MyHitsComponent = ({
   useConfigure({
     hitsPerPage: 15,
     facetFilters: getCategoryFacetFilters(categoryCode),
-    clickAnalytics: true,
+    clickAnalytics: analyticsConsent,
   } as any)
 
   const shouldScrollToResults = useRef(false)
@@ -642,6 +644,7 @@ const CategoryPage: NextPage<CategoryPageType> = (props) => {
         }
       >
         <MyHitsComponent
+          analyticsConsent={analyticsConsent}
           categoryCode={categoryCode}
           facets={facets}
           searchableAttributes={searchableAttributes}
